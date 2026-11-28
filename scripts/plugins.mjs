@@ -1,14 +1,16 @@
 // Plugin tasks, normally run through the justfile.
 //
 //   node scripts/plugins.mjs sync    [plugin...]   build (sidecar included) and install into MMA's plugin folder
-//   node scripts/plugins.mjs test    [--no-sidecar] [plugin...]
+//   node scripts/plugins.mjs test    [--no-sidecar] [--released] [plugin...]
 //                                                  run each plugin's tests, and its sidecar's Rust tests
 //   node scripts/plugins.mjs release [--platform <tag>] [plugin...]
 //                                                  build and assemble <plugin>/release/ for a platform
 //   node scripts/plugins.mjs dev     [plugin...]   watch and sync each plugin until Ctrl+C
 //
-// With no plugin names every plugin under plugins/ is used. Close MMA before syncing a plugin
-// whose sidecar exe is in use: Windows cannot overwrite it.
+// With no plugin names every plugin under plugins/ is used, except that `release` leaves out
+// plugins marked not for release (`"mma": { "release": false }` in package.json, see released.mjs)
+// and `test --released` does the same for tests (the Release workflow uses it). Close MMA before
+// syncing a plugin whose sidecar exe is in use: Windows cannot overwrite it.
 
 import { spawn, spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync } from "node:fs";
@@ -16,6 +18,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PLATFORMS, PLATFORM_TAGS, hostPlatform } from "../scaffold/platforms.mjs";
 import { releasePlugin } from "../scaffold/release-plugin.mjs";
+import { isReleased } from "./released.mjs";
 
 const pluginsRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "plugins");
 const appData =
@@ -33,18 +36,23 @@ const at = rest.indexOf("--platform");
 const platform = at >= 0 ? rest[at + 1] : null;
 // `test --no-sidecar` skips the Rust unit tests (CI runs them per platform in an earlier job).
 const noSidecar = mode === "test" && rest.includes("--no-sidecar");
-const only = rest.filter((a, i) => (at < 0 || (i !== at && i !== at + 1)) && !(noSidecar && a === "--no-sidecar"));
+// `test --released` leaves out plugins marked not for release (the Release workflow's test step).
+const releasedOnly = mode === "test" && rest.includes("--released");
+const only = rest.filter(
+	(a, i) =>
+		(at < 0 || (i !== at && i !== at + 1)) && !(noSidecar && a === "--no-sidecar") && !(releasedOnly && a === "--released"),
+);
 if (
 	!["sync", "test", "release", "dev"].includes(mode) ||
 	only.some((a) => a.startsWith("-")) ||
 	(at >= 0 && (mode !== "release" || !PLATFORMS[platform]))
 ) {
-	console.error(`Usage: node scripts/plugins.mjs <sync|dev> [plugin...]\n       node scripts/plugins.mjs test [--no-sidecar] [plugin...]\n       node scripts/plugins.mjs release [--platform ${PLATFORM_TAGS.join("|")}] [plugin...]`);
+	console.error(`Usage: node scripts/plugins.mjs <sync|dev> [plugin...]\n       node scripts/plugins.mjs test [--no-sidecar] [--released] [plugin...]\n       node scripts/plugins.mjs release [--platform ${PLATFORM_TAGS.join("|")}] [plugin...]`);
 	process.exit(1);
 }
 if (platform) process.env.MMA_PLATFORM = platform;
 
-const plugins = readdirSync(pluginsRoot)
+const found = readdirSync(pluginsRoot)
 	.filter((name) => {
 		const dir = join(pluginsRoot, name);
 		return (
@@ -55,6 +63,11 @@ const plugins = readdirSync(pluginsRoot)
 	})
 	.filter((name) => only.length === 0 || only.includes(name))
 	.sort();
+// With no names, a release (or `test --released`) leaves out plugins marked not for release; naming
+// one explicitly still works.
+const skipUnreleased = only.length === 0 && (mode === "release" || releasedOnly);
+const plugins = found.filter((name) => !skipUnreleased || isReleased(join(pluginsRoot, name)));
+for (const name of found) if (!plugins.includes(name)) console.log(`[${mode}] skipping ${name}: marked not for release`);
 
 const unknown = only.filter((n) => !plugins.includes(n));
 if (unknown.length > 0) {

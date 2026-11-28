@@ -33,8 +33,8 @@ const dryRun = args.includes("--dry-run");
 const buildOnly = args.includes("--build-only");
 const yes = args.includes("--yes");
 
-const { plugins, bumped, problems } = planReleases({ ci: false });
-printPlan(plugins);
+const { plugins, omitted, bumped, problems } = planReleases({ ci: false });
+printPlan(plugins, omitted);
 
 if (problems.length > 0) {
 	console.error(`\n${problems.length} problem(s):\n${problems.map((m) => `  - ${m}`).join("\n")}`);

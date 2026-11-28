@@ -8,7 +8,7 @@ Plugins for [Map Making App](https://github.com/ccmdi/mma).
 | ------------------------------------ | ----------------------------------- | ---------------------------------------------------------------------------------------- |
 | **[Moon](plugins/moon/)**            | Moon position, phase and visibility | [Download](https://github.com/Szczurox/Geoguessr/releases?q=moon-v&expanded=true)        |
 | **[Pointer](plugins/pointer/)**      | Pan Street View to a target         | [Download](https://github.com/Szczurox/Geoguessr/releases?q=pointer-v&expanded=true)     |
-| **[Weather+](plugins/weatherPlus/)** | Historical cloud cover (IFS, ERA5)  | [Download](https://github.com/Szczurox/Geoguessr/releases?q=weatherPlus-v&expanded=true) |
+| **[Weather+](plugins/weatherPlus/)** | Historical cloud cover (satellite)  | [Download](https://github.com/Szczurox/Geoguessr/releases?q=weatherPlus-v&expanded=true) |
 |                                      |                                     |                                                                                          |
 | **Bundle**                           | **All plugins in one zip**          | **[Download](https://github.com/Szczurox/Geoguessr/releases/tag/bundle)**                |
 

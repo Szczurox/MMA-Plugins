@@ -5,11 +5,11 @@ in MMA's QuickJS guest, with no native helper. Replace the TODOs below as the
 plugin takes shape.
 
 ```text
-manifest.json             id __ID__, minAppVersion 0.10.8, procedure procedure.js
+manifest.json             id __ID__, minAppVersion 0.13.2, procedure procedure.js
 package.json              build, dev, release and test scripts using ../../scaffold
 tsconfig.json             extends the shared base; src plus the SDK typings
 src/index.ts              registers the `example` field and one provider that points at procedure.js
-src/procedure.ts          configure(cfg) and map(rows): returns {id, patch: {extra: {example}}}; fails invalid rows
+src/procedure.ts          map(rows, cfg): returns {id, extra: {example}}; fails invalid rows
 test/procedure.test.mjs   mocked `mma`; runs against build/procedure.js
 README.md                 user-facing description; copied into release/
 CHANGES.md                `## <version>` entries, newest first; the entry for the released version is the release notes

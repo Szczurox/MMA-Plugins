@@ -74,8 +74,10 @@ jobs:
           rustup target add x86_64-pc-windows-gnu
           C:\msys64\usr\bin\pacman.exe -S --noconfirm --needed mingw-w64-x86_64-gcc
           "C:\msys64\mingw64\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
-      - run: node scripts/sidecar.mjs test
-      - run: node scripts/sidecar.mjs build
+      # --released leaves out plugins marked not for release (`"mma": { "release": false }` in
+      # package.json), so a throwaway plugin's sidecar is never tested or built here.
+      - run: node scripts/sidecar.mjs test --released
+      - run: node scripts/sidecar.mjs build --released
       - uses: actions/upload-artifact@v7
         with:
           name: sidecar-${{ matrix.platform }}
@@ -108,7 +110,7 @@ jobs:
           path: dist/sidecars/macos-arm64
       - name: Plugin tests
         # The sidecars' Rust tests already ran on every platform in the sidecars job.
-        run: node scripts/plugins.mjs test --no-sidecar
+        run: node scripts/plugins.mjs test --no-sidecar --released
       - name: Package every platform
         run: |
           for platform in windows-x64 linux-x64 macos-arm64; do

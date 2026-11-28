@@ -1,20 +1,28 @@
 # Weather+ (weatherPlus)
 
 ```text
-manifest.json        id weatherPlus, minAppVersion 0.10.2, procedure procedure.js, sidecar mma-weather-plus 0.1.0
-src/index.ts         registers the cloudCover field and one provider (no sidebar)
+manifest.json        id weatherPlus, minAppVersion 0.13.2, procedure procedure.js, sidecar mma-weather-plus 0.3.0
+src/index.ts         registers one opt-in (`defaultOff`) provider owning the cloudCover field (no sidebar)
 src/procedure.ts     run(rows) -> mma.sidecar("weatherPlus", "lookup", ...); fails unanswered rows
-test/                procedure.test.mjs with a mocked host and sidecar
+test/                procedure.test.mjs with a mocked host and sidecar; labels.test.mjs compares hand-tagged
+                     skies (validation/labels-map.json, skipped when absent) with the stored cloudCover;
+                     tracks.test.mjs does the same for panos along roads (validation/tracks-map.json,
+                     wrong stretches); sky.mjs holds their shared helpers
+validation/          LABELLING.md: how to tag the labelled sets and what the tests report
 sidecar/             Rust crate, GPL-2.0-only
   src/main.rs          CLI: lookup, inspect, bench; tolerates extra host args
-  src/lookup.rs        row pipeline: validate, pick the tier, read, fall back, JSON-lines output
-  src/ifs.rs           IFS O1280 grid math, nearest/land-snapped grid point, chunk key (from 2017)
+  src/lookup.rs        row pipeline: validate, read satellite values, ERA5 for the rest, JSON lines
+  src/power.rs         NASA POWER satellite store (Zarr/Blosc): 1 degree cell and hour to
+                         chunk/block, block range reads, zstd + bit unshuffle, block cache
   src/era5.rs          ERA5 0.25 degree cell, land snap, year/chunk file key
-  src/model.rs         Row, Source (file URLs) and Key shared by the modules
-  src/reader.rs        opens each needed remote file once, parallel single-value range reads
-  src/statics.rs       land masks: one GET, cached on disk (host data dir or temp)
+  src/model.rs         Row, and the ERA5 Source (file URLs) and Key
+  src/reader.rs        opens each needed ERA5 file once, parallel single-value range reads
+  src/statics.rs       cache folder and the ERA5 land mask: one GET, cached on disk (host data dir
+                         or temp) through the shared `scaffold/sidecar/cache.rs` (included from
+                         main.rs with `#[path]`); the mask's cache name is its URL minus
+                         `https://`, flattened, so masks cached by older versions stay valid
   src/time.rs          calendar helpers (no date crate)
-  src/http.rs          OmFileReaderBackend over HTTP range requests, plus an in-memory backend
+  src/http.rs          range requests; OmFileReaderBackend over them, plus an in-memory backend
   Unit tests live next to the code in each module (run by `just test weatherPlus`, no network).
   LICENSE              GPL-2.0 text
 ```
@@ -35,9 +43,15 @@ sidecar/             Rust crate, GPL-2.0-only
   `mma-weather-plus.exe` on Windows and `mma-weather-plus` elsewhere; the Release workflow builds and
   tests all three. Keep the crate portable: no Windows-only or Unix-only APIs without a `cfg`.
 - If the sidecar version in the manifest changes, change `sidecar/Cargo.toml` too.
-- Two tiers by capture time: ECMWF IFS (O1280 grid, `ecmwf_ifs`) from 2017-01-01 UTC, ERA5 before,
-  with ERA5 as the fallback for IFS rows without a value. The O1280 index math mirrors Open-Meteo's
-  `GaussianGrid.swift`; do not change it without the tests below.
-- Sidecar tests: `just test weatherPlus` (offline). After changing cell, hour or tier selection,
-  also spot-check a few worldwide points against the Open-Meteo API (`models=ecmwf_ifs`); the
-  sidecar matched 15 of 15 when the IFS tier was added.
+- Two tiers: CERES SYN1deg cloud amount from NASA POWER's public Zarr store first (2001 on, about
+  three months behind, 1 degree), ERA5 from Open-Meteo for everything it does not answer. IFS was
+  removed: it scored clearly worse against the hand tags.
+- `power.rs` reads one known layout (Blosc, zstd, bit shuffle, fixed scale/offset, chunks of
+  96000 x 4 x 4) and refuses any other, which sends rows to ERA5 with a `warn` line. The scale,
+  offset, chunk shape and time origin are constants taken from the store's `.zmetadata`.
+- Only compressed blocks are cached (cap `power::CACHE_MAX_BYTES`, pruned each run); the cache name
+  carries the chunk file's ETag, so a rewritten chunk is fetched again.
+- Sidecar tests: `just test weatherPlus` (offline). They do not rebuild the exe; use `just sync` or
+  `cargo build --release` before running it. After changing satellite cell, hour or block selection,
+  compare values with the NASA POWER API (`CLOUD_AMT`, `time-standard=UTC`); all 7,767 compared rows
+  matched when this tier was added.

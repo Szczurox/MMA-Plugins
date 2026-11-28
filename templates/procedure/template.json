@@ -1,1 +1,3 @@
-{ "description": "Enrichment provider with a procedure.js and a mocked-host test" }
+{
+	"description": "Enrichment provider with a procedure.js and a mocked-host test"
+}

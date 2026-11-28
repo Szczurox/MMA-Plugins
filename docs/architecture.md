@@ -20,6 +20,7 @@ MMA-Plugins/
     build/               generated: installable runtime payload
     release/             generated: build/ + README + CHANGES.md + LICENSE
   scaffold/              shared build, release and dev scripts, SDK typings
+    sidecar/cache.rs     on-disk download cache that sidecars include as a module
   scripts/               repo task scripts driven by the justfile
   templates/             plugin templates used by `just new`
   justfile               sync, dev, test, package, release and new recipes
@@ -28,7 +29,9 @@ MMA-Plugins/
 ```
 
 Each plugin is independent. Shared tooling lives in `scaffold/` and is never
-copied into a plugin; plugin scripts reach it through `../../scaffold/`.
+copied into a plugin; plugin scripts reach it through `../../scaffold/`. Shared Rust
+modules for sidecars (`scaffold/sidecar/`) are the same: a sidecar includes one with
+`#[path = "../../../../scaffold/sidecar/<file>.rs"] mod <file>;` in its `src/main.rs`.
 `build/` and `release/` are generated and ignored by git.
 
 ## What a plugin contains

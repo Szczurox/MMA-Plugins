@@ -1,0 +1,18 @@
+{
+  "name": "mma-plugin-terrain",
+  "private": true,
+  "type": "module",
+  "mma": {
+    "release": false
+  },
+  "scripts": {
+    "build": "node ../../scaffold/build-plugin.mjs .",
+    "dev": "node ../../scaffold/dev.mjs .",
+    "release": "npm run build && node ../../scaffold/release-plugin.mjs .",
+    "test": "npm run build && node --test \"test/*.test.mjs\""
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "mma-plugin-types": "file:../../scaffold/types"
+  }
+}

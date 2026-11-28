@@ -31,7 +31,7 @@ test("sends only rows with a time and valid coordinates, fails the rest", () => 
 	assert.equal(sidecarCall.plugin, "weatherPlus");
 	assert.equal(sidecarCall.command, "lookup");
 	assert.deepEqual(sidecarCall.payload, [{ id: 1, lat: -33.9, lng: 151.2, t: 1732655890 }]);
-	assert.deepEqual(out, [{ id: 1, patch: { extra: { cloudCover: 40 } } }]);
+	assert.deepEqual(out, [{ id: 1, extra: { cloudCover: 40 } }]);
 	assert.deepEqual(failed, [2, 3]);
 	assert.equal(progress, 3);
 });
@@ -44,7 +44,7 @@ test("per-row errors fail only that row; zero cloud cover is a real value", () =
 		JSON.stringify({ done: true, rows: 2 }),
 	];
 	const out = run([row(1, 0, 0, 1e9), row(2, 0, 0, 1e9)]);
-	assert.deepEqual(out, [{ id: 1, patch: { extra: { cloudCover: 0 } } }]);
+	assert.deepEqual(out, [{ id: 1, extra: { cloudCover: 0 } }]);
 	assert.deepEqual(failed, [2]);
 });
 
@@ -67,7 +67,7 @@ test("accepts arrays of replies on one line and ignores junk and unknown ids", (
 		]),
 	];
 	const out = run([row(1, 0, 0, 1e9)]);
-	assert.deepEqual(out, [{ id: 1, patch: { extra: { cloudCover: 10 } } }]);
+	assert.deepEqual(out, [{ id: 1, extra: { cloudCover: 10 } }]);
 	assert.deepEqual(failed, []);
 });
 

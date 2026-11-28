@@ -1,21 +1,18 @@
-const { registerPlugin, registerProvider, registerEnrichFields } = MMA;
+import type { FieldDef } from "mma-plugin-types";
 
-// MMA 0.10.x field shape: `values` is the plain value list (what the filter dropdown offers),
-// `labels` maps each stored value to its display text. The bundled types describe a newer
-// {value,label}[] shape, so these defs are deliberately untyped.
-const enumField = (label: string, pairs: [string, string][]) => ({
+const { registerPlugin, registerProvider } = MMA;
+
+const enumField = (label: string, pairs: [string, string][]): FieldDef => ({
 	type: "enum",
 	label,
-	values: pairs.map(([v]) => v),
-	labels: pairs,
+	values: pairs.map(([value, label]) => ({ value, label })),
 	comparison: null,
 });
 
-const numberField = (label: string, comparison: unknown = null) => ({
+const numberField = (label: string, comparison: FieldDef["comparison"] = null): FieldDef => ({
 	type: "number",
 	label,
 	values: null,
-	labels: null,
 	comparison,
 });
 
@@ -70,19 +67,11 @@ const PROVIDERS = [
 
 registerPlugin({
 	activate() {
-		// MMA 0.10.x lists a provider's fields in the Enrichment tab only when they are
-		// registered here (newer apps derive this from fieldDefs; the call is deprecated there).
-		registerEnrichFields(
-			Object.entries(FIELDS).map(([key, def]) => ({
-				key,
-				label: def.label,
-			})),
-		);
 		for (const p of PROVIDERS) {
 			registerProvider({
 				id: p.id,
 				label: p.label,
-				fieldDefs: pick(p.keys) as never,
+				fieldDefs: pick(p.keys),
 				requires: p.requires,
 				procedure: {
 					entry: "procedure.js",

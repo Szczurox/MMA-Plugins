@@ -1,5 +1,5 @@
 // Enrichment: hands a whole chunk of rows to the bundled sidecar, which reads cloud cover
-// straight from Open-Meteo's public archive: ECMWF IFS (~9 km) from 2017, ERA5 (0.25 degree) before.
+// from NASA POWER's public satellite store, with Open-Meteo's ERA5 archive as the backup.
 //
 // The sidecar prints one JSON object per row: {id, cloudCover}, or {id, error} for a row it could
 // not answer, plus {done, ...} at the end and {warn|fatal: text} for problems worth logging.
@@ -68,7 +68,7 @@ export function run(rows: Row[]) {
 			if (typeof reply.id !== "number" || !byId.has(reply.id) || answered.has(reply.id)) continue;
 			answered.add(reply.id);
 			if (typeof reply.cloudCover === "number") {
-				out.push({ id: reply.id, patch: { extra: { cloudCover: reply.cloudCover } } });
+				out.push({ id: reply.id, extra: { cloudCover: reply.cloudCover } });
 			} else {
 				mma.fail(reply.id);
 			}

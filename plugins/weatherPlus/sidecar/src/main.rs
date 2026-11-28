@@ -1,16 +1,20 @@
-//! Weather+ bulk sidecar. Reads ERA5 cloud cover from Open-Meteo's public archive bucket with
-//! HTTP range requests, so nothing large is ever downloaded or left on disk.
+//! Weather+ bulk sidecar. Reads cloud cover from NASA POWER's satellite-based store, with ERA5
+//! from Open-Meteo's public archive bucket as the backup. Both are read with HTTP range requests,
+//! so no archive file is ever downloaded whole.
 //!
 //! Commands:
 //!   lookup  --input rows.json   one JSON line per row: {"id":..,"cloudCover":..} or {"id":..,"error":..}
 //!   inspect --file chunk_950.om print a remote file's dimensions
 //!   bench                       throughput test on random Australian points
 
+// The cache is shared by every sidecar and lives in scaffold/; see its header.
+#[path = "../../../../scaffold/sidecar/cache.rs"]
+mod cache;
 mod era5;
 mod http;
-mod ifs;
 mod lookup;
 mod model;
+mod power;
 mod reader;
 mod statics;
 mod time;
@@ -24,7 +28,6 @@ use std::sync::atomic::Ordering;
 use std::time::Instant;
 
 pub const BASE: &str = "https://openmeteo.s3.amazonaws.com/data/copernicus_era5/cloud_cover";
-pub const IFS_BASE: &str = "https://openmeteo.s3.amazonaws.com/data/ecmwf_ifs/cloud_cover";
 
 #[derive(Parser)]
 #[command(name = "mma-weather-plus")]

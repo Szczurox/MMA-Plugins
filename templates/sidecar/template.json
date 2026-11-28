@@ -1,1 +1,3 @@
-{ "description": "Procedure that calls a minimal Rust sidecar helper" }
+{
+	"description": "Procedure plus a Rust sidecar helper. Only for native libraries, binary formats or CPU-heavy work a procedure cannot do efficiently"
+}

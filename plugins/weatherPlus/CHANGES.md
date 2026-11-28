@@ -3,6 +3,19 @@
 Newest first. Each released version needs a `## <version>` entry; its text becomes the
 GitHub release notes.
 
+## 0.3.1
+
+- Much more accurate cloud cover: it now comes from NASA satellite observations (2001 on), with far
+  fewer clear skies reported as overcast and the reverse. Enrich a map again to update old values.
+- Recent panos (about the last three months), panos before 2001 and anything the satellite data
+  cannot answer use ERA5, which replaces the ECMWF IFS forecast data used before.
+- Only the small parts of the satellite data that are needed are downloaded, and they are reused
+  from a cache limited to about 256 MB.
+- Fixed cloud cover not being written to any location in Map Making App 0.13. Requires 0.13.2 or
+  newer; older versions are no longer supported.
+- The land mask cache now uses code shared with other plugins. Masks cached by earlier versions stay
+  valid, so nothing is downloaded again.
+
 ## 0.3.0
 
 - Finer cloud cover from 2017 on: capture times from 2017-01-01 now use ECMWF IFS (~9 km resolution)

@@ -33,7 +33,7 @@ export function run(rows: Row[]) {
 		if (typeof reply.id !== "number" || !ids.has(reply.id) || answered.has(reply.id)) return;
 		answered.add(reply.id);
 		if (typeof reply.example === "number") {
-			out.push({ id: reply.id, patch: { extra: { example: reply.example } } });
+			out.push({ id: reply.id, extra: { example: reply.example } });
 		} else {
 			mma.fail(reply.id);
 		}

@@ -7,7 +7,8 @@
 // Writes dist/<id>-<version>-<platform>.<zip|tar.gz> for a plugin with a sidecar (zip on Windows,
 // tar.gz on Linux and macOS) and dist/<id>-<version>.zip for the others; each archive has a
 // top-level <id>/ folder, so it extracts straight into MMA's plugins folder. With no plugin names
-// it also writes dist/mma-plugins-all-<platform>.<zip|tar.gz>, holding every plugin's folder.
+// it also writes dist/mma-plugins-all-<platform>.<zip|tar.gz>, holding every plugin's folder, and
+// leaves out plugins marked not for release (`"mma": { "release": false }` in package.json).
 
 import { spawnSync } from "node:child_process";
 import {
@@ -22,6 +23,7 @@ import {
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PLATFORMS, PLATFORM_TAGS, bundleArchive, pluginArchive, targetPlatform } from "../scaffold/platforms.mjs";
+import { isReleased } from "./released.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const pluginsRoot = join(root, "plugins");
@@ -62,7 +64,7 @@ function main() {
 		process.exit(1);
 	}
 
-	const plugins = readdirSync(pluginsRoot)
+	const found = readdirSync(pluginsRoot)
 		.filter(
 			(name) =>
 				existsSync(join(pluginsRoot, name, "manifest.json")) &&
@@ -70,6 +72,9 @@ function main() {
 		)
 		.filter((name) => only.length === 0 || only.includes(name))
 		.sort();
+	// With no names, a plugin marked not for release (see released.mjs) is left out, bundle included.
+	const plugins = found.filter((name) => only.length > 0 || isReleased(join(pluginsRoot, name)));
+	for (const name of found) if (!plugins.includes(name)) console.log(`[package] skipping ${name}: marked not for release`);
 	const unknown = only.filter((n) => !plugins.includes(n));
 	if (unknown.length > 0 || plugins.length === 0) {
 		console.error(

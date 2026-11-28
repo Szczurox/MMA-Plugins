@@ -22,13 +22,17 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from "
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PLATFORMS, binaryName, hostPlatform } from "../scaffold/platforms.mjs";
+import { isReleased } from "./released.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const MSYS2_BIN = "C:\\msys64\\mingw64\\bin";
 
-const [mode, ...only] = process.argv.slice(2);
+const [mode, ...rest] = process.argv.slice(2);
+// --released leaves out plugins marked not for release (see released.mjs); the Release workflow uses it.
+const releasedOnly = rest.includes("--released");
+const only = rest.filter((a) => a !== "--released");
 if (!["build", "test"].includes(mode) || only.some((a) => a.startsWith("-"))) {
-	console.error("Usage: node scripts/sidecar.mjs <build|test> [plugin...]");
+	console.error("Usage: node scripts/sidecar.mjs <build|test> [--released] [plugin...]");
 	process.exit(1);
 }
 const platform = hostPlatform();
@@ -39,10 +43,12 @@ if (!platform) {
 const windows = platform === "windows-x64";
 const triple = windows ? PLATFORMS[platform].triples[0] : null;
 
-const ids = readdirSync(join(root, "plugins"))
+const withSidecar = readdirSync(join(root, "plugins"))
 	.filter((id) => existsSync(join(root, "plugins", id, "sidecar", "Cargo.toml")))
 	.filter((id) => only.length === 0 || only.includes(id))
 	.sort();
+const ids = withSidecar.filter((id) => !releasedOnly || only.length > 0 || isReleased(join(root, "plugins", id)));
+for (const id of withSidecar) if (!ids.includes(id)) console.log(`sidecar: skipping ${id}: marked not for release`);
 const unknown = only.filter((id) => !ids.includes(id));
 if (unknown.length > 0) {
 	console.error(`No sidecar found for: ${unknown.join(", ")}`);

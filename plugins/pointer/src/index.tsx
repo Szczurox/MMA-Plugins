@@ -5,7 +5,7 @@
 // (the viewer API, the active location, the screenshot button) is feature-detected,
 // and the sidebar's Status section reports what was found, since there are no devtools to check with.
 //
-// Targets MMA 0.10.x only: newer versions (MMA.Pano, Editor state) are deliberately not handled.
+// Targets MMA 0.13.2: the camera is MMA.Pano and the open location is MMA.Editor.get().open.
 
 import { useEffect, useState } from "react";
 
@@ -21,7 +21,11 @@ const ICON =
 interface Frame {
 	heading: number;
 	pitch: number;
+	/** Street View zoom level to apply as well; left unchanged when omitted. */
+	zoom?: number;
 }
+/** The viewer's highest stored zoom step (`Pano.zoomScale.range.max`). */
+const MAX_ZOOM = 4;
 interface Target {
 	id: string;
 	label: string;
@@ -49,10 +53,14 @@ const TARGETS: Target[] = [
 		frame: (loc) => {
 			const az = loc?.extra?.moonAzimuth;
 			const alt = loc?.extra?.moonAltitude;
-			if (!num(az) || !num(alt)) return null;
+			// Below the horizon, or judged not visible by the Moon plugin (cloud, daylight, phase),
+			// there is nothing to point at, so no button. "low" and no verdict keep it.
+			if (!num(az) || !num(alt) || alt < 0) return null;
+			if (loc.extra.moonVisibility === "no") return null;
 			return {
 				heading: norm360(az),
 				pitch: Math.max(-90, Math.min(90, alt)),
+					zoom: MAX_ZOOM,
 			};
 		},
 	},
@@ -76,53 +84,39 @@ function selectedTarget(): Target {
 	return availableTargets().find((t) => t.id === id) ?? TARGETS[0];
 }
 
-/** A location fetched by id, for when the map state names the open one without carrying it. */
-let fetched: { id: unknown; loc: any } | null = null;
-let fetching: unknown = null;
-
+/** The location open in the editor (its draft), or null when none is open. */
 function activeLocation(): any | null {
-	const m = MMA as any;
 	try {
-		const st = m.getMapState?.();
-		const direct = st?.activeLocation ?? m.getActiveLocation?.();
-		if (direct) return direct;
-		const id = st?.activeLocationId;
-		if (id === null || id === undefined) return null;
-		if (fetched?.id === id) return fetched?.loc;
-		if (fetching !== id && typeof m.fetchLocationsByIds === "function") {
-			fetching = id;
-			Promise.resolve(m.fetchLocationsByIds([id]))
-				.then((rows: any) => {
-					const row = Array.isArray(rows)
-						? rows[0]
-						: (rows?.[0] ?? null);
-					fetched = { id, loc: row ?? null };
-				})
-				.catch(() => {
-					fetched = { id, loc: null };
-				});
-		}
-		return null;
+		return MMA.Editor.get().open?.location ?? null;
 	} catch {
 		return null;
 	}
 }
 
-/** The live google.maps.StreetViewPanorama (MMA 0.10.x: MMA.getPanorama). */
-function panorama(): any | null {
+/** The app's pano viewer, once it has been created. */
+function viewer(): typeof MMA.Pano | null {
 	try {
-		const p = (MMA as any).getPanorama?.();
-		return p && typeof p.setPov === "function" ? p : null;
+		return MMA.Pano.exists() ? MMA.Pano : null;
 	} catch {
 		return null;
 	}
 }
 
-/** Turn the camera through the panorama's own setPov. */
+/** Turn the camera to a frame and, when it names a zoom, step the viewer's zoom in to it. */
 function turnTo(frame: Frame): boolean {
-	const p = panorama();
+	const p = viewer();
 	if (!p) return false;
-	p.setPov({ heading: frame.heading, pitch: frame.pitch });
+	p.turnTo({ heading: frame.heading, pitch: frame.pitch });
+	if (frame.zoom !== undefined) {
+		try {
+			// Zoom has steps and no setter, so step in until the target is reached. The bound
+			// covers the whole scale, and zoomIn stops at the top, so extra steps do nothing.
+			const goal = p.zoomScale.display(frame.zoom);
+			for (let i = 0; i < 8 && p.zoom() < goal; i++) p.zoomIn();
+		} catch {
+			// zoom is best effort; the camera has already turned
+		}
+	}
 	return true;
 }
 
@@ -260,10 +254,19 @@ function Status() {
 
 	const loc = activeLocation();
 	const rows: [string, string][] = [
-		["Camera control", panorama() ? "available" : "NOT available"],
+		["Camera control", viewer() ? "available" : "NOT available"],
 		["Open location", loc ? "yes" : "none"],
 		["Road data", num(loc?.heading) ? "yes" : "no"],
-		["Moon data", TARGETS[1].frame(loc) ? "yes" : "no"],
+		[
+			"Moon data",
+			!num(loc?.extra?.moonAzimuth) || !num(loc?.extra?.moonAltitude)
+				? "no"
+				: loc.extra.moonAltitude < 0
+					? "below horizon"
+					: loc.extra.moonVisibility === "no"
+						? "not visible"
+						: "yes",
+		],
 		["Screenshot button", findScreenshotButton() ? "found" : "NOT found"],
 	];
 	return (

@@ -1,5 +1,7 @@
 // Works out which plugins need a release: those whose manifest version has no git tag
-// <id>-v<version> yet. Shared by `just release` (local checks) and the Release workflow.
+// <id>-v<version> yet. Shared by `just release` (local checks) and the Release workflow. A plugin
+// that opts out (`"mma": { "release": false }` in its package.json, see released.mjs) is never
+// planned: no release, no CHANGES.md requirement, and it is not in the bundle.
 //
 //   node scripts/release-plan.mjs [--ci] [--github-output]
 //
@@ -11,6 +13,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { isReleased } from "./released.mjs";
 
 export const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const pluginsRoot = join(root, "plugins");
@@ -42,7 +45,10 @@ export function originRepo() {
 	return (gitTry("remote", "get-url", "origin")?.match(/github\.com[:/](.+?)(?:\.git)?$/) ?? [])[1];
 }
 
-/** Every plugin with whether its version is new, plus the problems that block a release. */
+/**
+ * Every released plugin with whether its version is new, the plugins that opted out of releases
+ * (`omitted`), and the problems that block a release.
+ */
 export function planReleases({ ci = false } = {}) {
 	const problems = [];
 	const problem = (m) => problems.push(m);
@@ -60,12 +66,13 @@ export function planReleases({ ci = false } = {}) {
 		}
 	}
 
-	const plugins = readdirSync(pluginsRoot)
+	const all = readdirSync(pluginsRoot)
 		.filter((n) => statSync(join(pluginsRoot, n)).isDirectory() && existsSync(join(pluginsRoot, n, "manifest.json")))
 		.sort()
 		.map((folder) => {
 			const dir = join(pluginsRoot, folder);
 			const m = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
+			if (!isReleased(dir)) return { id: m.id, folder, name: m.name, version: m.version, omitted: true, bumped: false };
 			const tag = `${m.id}-v${m.version}`;
 			const tags = (gitTry("tag", "--list", `${m.id}-v*`, "--sort=-v:refname") ?? "").split("\n").filter(Boolean);
 			const p = { id: m.id, folder, name: m.name, version: m.version, tag, bumped: !tags.includes(tag), notes: null, sidecar: m.sidecar ?? null };
@@ -80,12 +87,14 @@ export function planReleases({ ci = false } = {}) {
 			return p;
 		});
 
-	return { plugins, bumped: plugins.filter((p) => p.bumped), problems };
+	const plugins = all.filter((p) => !p.omitted);
+	return { plugins, omitted: all.filter((p) => p.omitted), bumped: plugins.filter((p) => p.bumped), problems };
 }
 
-export function printPlan(plugins) {
+export function printPlan(plugins, omitted = []) {
 	console.log("Plugins:");
 	for (const p of plugins) console.log(`  ${p.bumped ? "RELEASE" : "up to date"}  ${p.id} ${p.version}${p.bumped ? `  -> ${p.tag}` : ""}`);
+	for (const p of omitted) console.log(`  omitted     ${p.id} ${p.version}  (marked not for release)`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -95,8 +104,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
 		console.error(`Unknown argument(s): ${bad.join(", ")}\nUsage: node scripts/release-plan.mjs [--ci] [--github-output]`);
 		process.exit(1);
 	}
-	const { plugins, bumped, problems } = planReleases({ ci: args.includes("--ci") });
-	printPlan(plugins);
+	const { plugins, omitted, bumped, problems } = planReleases({ ci: args.includes("--ci") });
+	printPlan(plugins, omitted);
 	if (args.includes("--github-output") && process.env.GITHUB_OUTPUT) {
 		appendFileSync(process.env.GITHUB_OUTPUT, `any=${bumped.length > 0}\n`);
 	}

@@ -1,6 +1,6 @@
 # Vendored dependencies
 
-Will get changed removed in the future
+Will get changed or removed in the future.
 
 ## om-file-format-sys
 
@@ -28,5 +28,5 @@ When `omfiles` moves to a newer `om-file-format` rev:
    `src/lib.rs`, re-applying the two changes above.
 2. Regenerate the bindings (needs libclang, and `rustfmt` for readable output), from
    `om-file-format-sys/`: `cargo build --features regenerate-bindings`.
-3. Update the rev in this file and in the comment in `../Cargo.toml`, then run `just sidecar-test`
-   and `just sidecar`, and check a few lookups against the Open-Meteo API.
+3. Update the rev in this file and in the comment in `../Cargo.toml`, then run `just test weatherPlus`
+   and `just sync weatherPlus`, and check a few ERA5 lookups against the Open-Meteo API.

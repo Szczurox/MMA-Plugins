@@ -4,6 +4,7 @@
 
 import SunCalc from "suncalc";
 import type { Location, Patch, ProcedureConfig } from "mma-plugin-types";
+import { moonPosition } from "./position";
 
 const DEG = 180 / Math.PI;
 const MAX_TIME_MS = 8.64e15;
@@ -31,8 +32,10 @@ export const DEFAULTS: MoonConfig = {
 	illumYes: 0.25,
 	illumLow: 0.08,
 	minElongation: 25,
-	cloudLow: 50,
-	cloudNo: 85,
+	// Strict on purpose: the verdict is about the Moon being visible along a road or region, not
+	// through a gap in the cloud on one pano. Calling a cloudy sky visible is the costly mistake.
+	cloudLow: 20,
+	cloudNo: 60,
 };
 
 const DIRECTIONS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"] as const;
@@ -113,28 +116,21 @@ const GROUPS: Record<string, readonly string[]> = {
 	visibility: ["moonVisibility"],
 };
 
-let config: MoonConfig = { ...DEFAULTS };
-let fields: Set<string> | null = null;
-let owned: Set<string> | null = null;
-
 type MoonProcedureConfig = Partial<MoonConfig> & { group?: string };
 
-/** Called by the host before `map` with the run's fields and the procedure's own config. */
-export function configure(
-	cfg: ProcedureConfig<MoonProcedureConfig> | null | undefined,
-): void {
-	fields =
+/** Every entry point gets the run's fields and the procedure's own config as its last argument. */
+export function map(
+	rows: Location[],
+	cfg?: ProcedureConfig<MoonProcedureConfig> | null,
+): Patch<Location>[] {
+	const fields =
 		Array.isArray(cfg?.fields) && cfg.fields.length > 0
 			? new Set(cfg.fields)
 			: null;
 	const { group, ...thresholds } = cfg?.config ?? {};
-	owned =
+	const owned =
 		group !== undefined && GROUPS[group] ? new Set(GROUPS[group]) : null;
-	config = { ...DEFAULTS, ...thresholds };
-}
-
-export function map(rows: Location[]): Patch<Location>[] {
-	const c = config;
+	const c: MoonConfig = { ...DEFAULTS, ...thresholds };
 	const want = (k: string) =>
 		(owned === null || owned.has(k)) && (fields === null || fields.has(k));
 
@@ -152,12 +148,12 @@ export function map(rows: Location[]): Patch<Location>[] {
 		}
 		const date = new Date(ms);
 
-		const moon = SunCalc.getMoonPosition(date, row.lat, row.lng);
+		const moon = moonPosition(ms, row.lat, row.lng);
 		const sun = SunCalc.getPosition(date, row.lat, row.lng);
 		const ill = SunCalc.getMoonIllumination(date);
 
-		const moonAlt = moon.altitude * DEG;
-		const moonAz = azNorth(moon.azimuth);
+		const moonAlt = moon.altitude;
+		const moonAz = moon.azimuth;
 		const elongation = separation(
 			moonAlt,
 			moonAz,
@@ -180,7 +176,7 @@ export function map(rows: Location[]): Patch<Location>[] {
 		if (want("moonDirection")) patch.moonDirection = direction(moonAz);
 		if (want("moonAzimuth")) patch.moonAzimuth = round1(moonAz);
 		if (want("moonAltitude")) patch.moonAltitude = round1(moonAlt);
-		if (Object.keys(patch).length > 0) out.push({ id: row.id, patch: { extra: patch } });
+		if (Object.keys(patch).length > 0) out.push({ id: row.id, extra: patch });
 		else mma.fail(row.id);
 	}
 	return out as Patch<Location>[];

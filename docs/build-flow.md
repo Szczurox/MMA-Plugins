@@ -108,6 +108,28 @@ tags releases every plugin.
 The README's Download links open each plugin's releases filtered by its tag
 prefix (`releases?q=<id>-v`), newest first, so they never need updating.
 
+### Leaving a plugin out of releases
+
+A work-in-progress or throwaway plugin opts out with this in its `package.json` (not in
+`manifest.json`, which MMA reads itself):
+
+```json
+"mma": { "release": false }
+```
+
+Only the boolean `false` opts out; no `mma` key (the default) means the plugin is released. An
+opted-out plugin is:
+
+- never planned by `scripts/release-plan.mjs`: no release, no `CHANGES.md` entry needed, and the
+  plan prints it as `omitted`;
+- left out of the `bundle` release and of `just package`'s archives and all-plugins bundle;
+- skipped by the Release workflow's sidecar tests and builds and its plugin tests, which pass
+  `--released` (`scripts/sidecar.mjs test|build --released`, `scripts/plugins.mjs test --released`).
+
+Nothing else changes: `just sync`, `just test` and `just dev` still use it, and naming it
+explicitly (`just package <id>`, `just test <id>`) still works. Currently `terrain` and `test`
+are opted out. The helper is `scripts/released.mjs` (tested by `scripts/released.test.mjs`).
+
 ## Sidecars
 
 The sidecar is part of the plugin: `just sync` and `just package` compile it first (this machine's

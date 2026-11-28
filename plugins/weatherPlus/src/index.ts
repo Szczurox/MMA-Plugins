@@ -1,24 +1,25 @@
-// Weather+: historical cloud cover at the exact capture time, from ECMWF IFS (2017+) and ERA5. Targets MMA 0.10.x.
+// Weather+: historical cloud cover at the exact capture time, from satellite data with ERA5 as the
+// backup. Targets MMA 0.13.x.
 //
 // Data enrichment only: no sidebar. The work happens in procedure.ts, which hands rows to the
 // bundled sidecar. The field key matches the upstream Weather plugin, so Moon's cloud-aware verdict
 // reads either; disable the upstream Weather plugin while this one is on, since two providers
 // cannot own the same field.
 
-const { registerPlugin, registerProvider, registerEnrichFields } = MMA;
+const { registerPlugin, registerProvider } = MMA;
 
 const FIELD = { key: "cloudCover", label: "Cloud cover (%)" };
 
 registerPlugin({
 	activate() {
-		registerEnrichFields([{ ...FIELD, defaultOff: true }]);
 		registerProvider({
 			id: "weatherPlus",
 			label: "Weather+",
-			// MMA 0.10.x field shape (see Moon): untyped on purpose.
+			// Opt-in: a run only fetches cloud cover when the user ticks it.
+			defaultOff: true,
 			fieldDefs: {
-				[FIELD.key]: { type: "number", label: FIELD.label, values: null, labels: null, comparison: null },
-			} as never,
+				[FIELD.key]: { type: "number", label: FIELD.label, values: null, comparison: null },
+			},
 			requires: ["datetime"],
 			procedure: {
 				entry: "procedure.js",

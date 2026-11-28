@@ -23,8 +23,8 @@ if (process.env.GITHUB_ACTIONS !== "true") {
 const dist = join(root, "dist");
 const gh = (a) => execFileSync("gh", a, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
 
-const { plugins, bumped, problems } = planReleases({ ci: true });
-printPlan(plugins);
+const { plugins, omitted, bumped, problems } = planReleases({ ci: true });
+printPlan(plugins, omitted);
 if (problems.length > 0) {
 	console.error(`\n${problems.map((m) => `  - ${m}`).join("\n")}`);
 	process.exit(1);

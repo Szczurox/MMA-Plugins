@@ -1,6 +1,6 @@
-//! Shared types: an input row, and where a value lives in the bucket.
+//! Shared types: an input row, and where an ERA5 value lives in the bucket.
 
-use crate::{BASE, IFS_BASE};
+use crate::BASE;
 use serde::Deserialize;
 
 /// Hours per `chunk_N.om` file (21 days); N = hours since 1970 / 504.
@@ -28,8 +28,6 @@ pub enum Source {
     Year(i64),
     /// ERA5 `chunk_N.om`, dims [lat, lon, hour in chunk].
     Chunk(i64),
-    /// IFS `chunk_N.om`, dims [1, gridpoint, hour in chunk].
-    IfsChunk(i64),
 }
 
 impl Source {
@@ -37,11 +35,9 @@ impl Source {
         match self {
             Source::Year(y) => format!("{BASE}/year_{y}.om"),
             Source::Chunk(n) => format!("{BASE}/chunk_{n}.om"),
-            Source::IfsChunk(n) => format!("{IFS_BASE}/chunk_{n}.om"),
         }
     }
 }
 
-/// (file, a, b, c): the start of the single-value read in each of the file's three dimensions.
-/// ERA5: lat, lon, hour. IFS: 0, gridpoint, hour.
+/// (file, lat, lon, hour): the start of the single-value read in each of the file's dimensions.
 pub type Key = (Source, u64, u64, u64);
