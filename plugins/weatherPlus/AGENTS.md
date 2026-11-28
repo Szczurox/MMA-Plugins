@@ -10,6 +10,7 @@ test/                procedure.test.mjs with a mocked host and sidecar; labels.t
                      tracks.test.mjs does the same for panos along roads (validation/tracks-map.json,
                      wrong stretches); sky.mjs holds their shared helpers
 validation/          LABELLING.md: how to tag the labelled sets and what the tests report
+data-notice.md       data credits for the release's generated NOTICE.md; the README repeats them
 sidecar/             Rust crate
   src/main.rs          CLI: lookup; tolerates extra host args
   src/lookup.rs        row pipeline: validate, read satellite values, ERA5 for the rest, JSON lines

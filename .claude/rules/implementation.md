@@ -1,7 +1,8 @@
 # Implementation rules
 
 Rules that apply to every plugin. Plugin-specific details belong in that
-plugin's own `AGENTS.md` or README.
+plugin's own `AGENTS.md` or README. How MMA behaves, and how that was checked, is in
+`docs/mma-behaviour.md`.
 
 ## Repository
 
@@ -41,9 +42,9 @@ plugin's own `AGENTS.md` or README.
   `{ fields, force, config }` as its last argument: `map(rows, cfg)` for compute procedures,
   `run(rows, cfg)` for sidecar ones.
 - Return one `{ id, extra: { ...fields } }` per answered row. A `{ id, patch: { extra } }`
-  wrapper (the 0.10 shape) is silently counted as failed.
+  wrapper (the 0.10 shape), like any unknown key, fails the whole batch with a warning in MMA's log.
 - Fail a row with `mma.fail(id)` rather than leaving it unanswered.
-- The QuickJS guest has no DOM or Node APIs, and `TextDecoder` may be absent.
+- The QuickJS guest has no DOM or Node APIs. `TextDecoder` is there, for UTF-8 only.
 
 ## Procedure first, sidecar only when needed
 

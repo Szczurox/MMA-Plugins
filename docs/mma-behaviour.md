@@ -1,0 +1,191 @@
+# How MMA behaves
+
+Facts about Map Making App that plugins here depend on and that are easy to guess wrong. For which
+functions exist and their types, see [`scaffold/types/API.md`](../scaffold/types/API.md) and
+`mma.d.ts`.
+
+**Applies to MMA 0.13.2** ([`ccmdi/mma`](https://github.com/ccmdi/mma) at tag `v0.13.2`).
+
+## How to use this file
+
+Trust a fact here without checking it again, as long as the plugins still target the version above.
+Each section says how its facts were checked:
+
+- **Source:** read in MMA's code at that tag. The files are named so you can find them again. This
+  shows what the code does; it does not mean anyone tried it in the app.
+- **App:** also seen in the running app.
+- **Notes:** taken from a plugin's own notes and not checked again for this file.
+
+Something you need that is not here: check it, then add it with how you checked. A fact that turns
+out wrong: correct it here. When the target MMA version changes, recheck the sections you rely on
+and update the version above. One file can be read with:
+
+```powershell
+gh api -H "Accept: application/vnd.github.raw" "repos/ccmdi/mma/contents/<path>?ref=v0.13.2"
+```
+
+## Enrichment
+
+Source: `app/src/lib/sv/providers.ts` (`enrichRuns`), `app/src/lib/data/fieldDefs.ts`,
+`app/src/lib/data/provider.ts`, `app/src-tauri/src/procedure/engine.rs`.
+
+**What the user ticks**
+
+- Each key in a provider's `fieldDefs` is its own checkbox. `defaultOff` on the provider leaves all
+  of its fields unticked by default.
+- Ticking a field also fetches the enrichment fields its provider `requires`, and theirs in turn. A
+  provider that runs only for that reason fills gaps and never overwrites, even in a forced run.
+- A provider with `fieldDefs` and no field to produce does not run.
+- `cfg.fields` holds the fields this run wants from the provider.
+
+**Which locations are worked**
+
+- A location is skipped only if it already has **every** field in `cfg.fields`, unless the run is
+  forced. If one of them is missing, the whole location is sent.
+- A location missing a `requires` field is failed by MMA and never reaches the procedure.
+- MMA **saves everything the procedure returns**, including fields that are not in `cfg.fields`.
+  Leaving out unwanted fields is the procedure's job. Fields that must stay consistent with each
+  other should be returned together, even when only one is ticked.
+
+**Running**
+
+- Providers run at the same time. One waits only for providers in the same run that write a field it
+  `requires`.
+- Results are saved as each page of up to 10,000 locations finishes. Cancelling keeps the batches
+  already completed.
+- A whole run is **one undo step**.
+- If a value a result was computed from changes while the run is going, the result is not saved.
+- By default a provider runs one copy of its procedure per logical CPU (at most 64). Set
+  `instances: 1` if it must not run beside itself, as for a heavy sidecar.
+- For a `map` procedure, the chunk size is only an upper limit; MMA may cut batches smaller.
+- `dedupeBy` supports only `panoId`.
+- Registering a provider id that is already registered does nothing.
+
+## Values are cleared when their inputs change
+
+Source: `app/src-tauri/src/procedure/registry.rs`,
+`app/src-tauri/src/store/engine/dependents.rs` and `mutations.rs`,
+`app/src-tauri/crates/algebra/src/lib.rs` (`Dependents`). Not tried in the app.
+
+`requires` does more than order a run. MMA treats **every field a provider writes as computed from
+every field it requires**.
+
+- When an edit changes the value of a required field, MMA clears that provider's fields on that
+  location, and then whatever was computed from those.
+- This applies to any edit, from the user, a plugin or another provider.
+- Fields that the same write sets are kept. Writing the same value again clears nothing.
+- It covers location columns too, such as `lat`, `lng` and `panoId`. The columns themselves are
+  never cleared.
+
+Here, that means a new `cloudCover` value clears Moon's `moonVisibility`, and a new `datetime`
+clears what Moon and Weather+ computed. So list in `requires` only what the result really depends
+on.
+
+## Procedures
+
+Source: `app/src-tauri/src/procedure/quickjs.rs` and `engine.rs`,
+`app/src/lib/data/procedureHost.ts`.
+
+**Entry points**
+
+- A module that exports `run` is a `run` procedure; otherwise it must export `map`. `query` is
+  optional.
+- Only `run` and `query` may call `mma.fetch`, `mma.panos` and `mma.sidecar`; in `map` they throw.
+- Exporting `configure` or `request` makes MMA reject the module.
+- `run` and `map` receive `(rows, { fields, force, config })`. A `config` declared as JSON text
+  arrives parsed, and is `null` if it did not parse.
+- An `async` entry point works if everything it awaits resolves by itself.
+
+**What the sandbox has**
+
+- Procedures run in QuickJS, with no DOM and no Node. Memory is limited to 512 MB and the stack to
+  1 MB.
+- MMA adds `TextEncoder`, `TextDecoder` (UTF-8 only), `btoa`, `atob` and `console` (which writes to
+  MMA's log).
+- `mma` calls are synchronous. Besides the three above there are `log`, `tz`, `classify`,
+  `neighbors`, `progress`, `fail`, `emit` and `aborted`.
+- `mma.fetch` takes one request or a list, and a list runs concurrently. A single request that
+  cannot be made throws; in a list it comes back with `status: 0`.
+- `mma.sidecar(plugin, command, payload, onLine)` returns all output lines and calls `onLine` as
+  each arrives. Calling `mma.sidecar` from inside `onLine` throws.
+
+**Results**
+
+- Return a list of objects, each with a numeric `id` and the location fields to change, usually
+  `{ id, extra }`.
+- An unknown key **fails the whole batch**, not just that row, with a warning in MMA's log. This
+  includes the old `{ id, patch }` shape. A thrown error also fails the batch.
+
+## Saved data, export and undo
+
+**Location data.** Source: `app/src-tauri/crates/algebra/src/lib.rs` (`merge_patch`).
+
+- Writing `extra` merges it (JSON merge patch, RFC 7396): other keys stay, and `null` removes a key.
+
+**Export and import.** Source: `app/src-tauri/src/io/export.rs` and `import.rs`.
+
+- A JSON export can carry each location's `extra`. It is left out if the chosen export options drop
+  app data.
+- The map's own `extra` in the file holds only records for tags and other named values, and field
+  definitions. **Map storage (`MMA.mapStorage`) and other map settings are not exported.** A newly
+  imported map's `extra` starts with only the field definitions.
+- CSV export holds only latitude and longitude. GeoJSON holds points and tag names.
+- So data that must survive export and import belongs in location `extra`.
+
+**Undo.** Source: `app/src-tauri/src/store/engine/history.rs`.
+
+- A new undo step clears redo. By Terrain's notes, one `Edit` call is one step.
+- So a plugin that **repairs data after any change traps Undo**: undoing makes it repair again, which
+  adds a new step. Repair only after a kind of change that Undo does not bring back, as Terrain does
+  after deletions. Details are in [Terrain's plan](../plugins/terrain/PLAN.md), section 5.
+
+**Change events.** Source: `scaffold/types/mma.d.ts` (`ChangeEvent`); the second point is from
+Terrain's notes.
+
+- `store:change` identifies locations by id and does not carry their data.
+- A plugin that needs the data of deleted locations must have loaded it beforehand.
+
+## Sidecars
+
+Source: `app/src-tauri/src/plugins/sidecar.rs`.
+
+- MMA runs sidecars on `windows-x64`, `linux-x64` and `macos-arm64`. Intel Macs are not supported.
+- The program is `<plugin>/sidecar/<name>` (`.exe` on Windows), and it runs from that folder.
+- It is started as `<program> <command> --input <file> --model-dir <dir> --data-dir <dir>`. `--input`
+  is a temporary file with the payload, present when there is one and deleted afterwards. **stdin is
+  closed.**
+- `--data-dir` is `<plugin>/data`. Keep caches there: when MMA installs a new sidecar it replaces the
+  whole `sidecar` folder.
+- For a command that runs once per request, each line on stdout is a result and a non-zero exit code
+  is an error. stderr goes to MMA's log.
+- Commands listed in `manifest.sidecar.serve` use one long-running process, started with the command
+  `serve`. It must print `{"port": <number>}` as its first line within 30 seconds, then takes
+  `POST http://127.0.0.1:<port>/<command>`. It is given `--idle-secs 600`. A plugin cannot request
+  `serve` itself.
+- Cancelling a request from the interface kills its process if it runs once per request (not the
+  long-running one). All sidecars are killed on map close and app exit. By the code, cancelling an **enrichment** does not kill the sidecar its procedure started (not
+  tried in the app). Keep each batch short.
+
+## Interface
+
+- **Tall sidebars get squashed.** `.plugin-sidebar__body` is a flex column, so sections shrink and
+  cut off their content. Give its children `flex-shrink: 0`, as in
+  [`terrain.css`](../plugins/terrain/src/terrain.css). Source:
+  `app/src/components/primitives/Sidebar.tsx`, `app/src/styles.css`. App: the problem was seen; the
+  final fix has not been confirmed there.
+- **`useSelectorPick()`** chooses between the selection and all locations only when first mounted.
+  It does not switch when the selection changes later. Source: `app/src/store/selectorPick.ts`.
+- **Plugin lifetime** (Notes, Terrain): `activate` runs when a map opens, and the cleanup it returns
+  runs when the map closes.
+- **Viewer buttons** (Notes, [Pointer](../plugins/pointer/AGENTS.md)): there is no API for adding
+  them. Pointer copies the screenshot button, which breaks if MMA's markup changes. Its notes also
+  cover moving the camera and finding the open location.
+
+## Not yet confirmed in the app
+
+Check these in MMA when you get the chance, then update their section:
+
+- values being cleared when an input changes;
+- what happens to a running sidecar when an enrichment is cancelled;
+- the sidebar fix;
+- Terrain's open checks, listed in [its plan](../plugins/terrain/PLAN.md), section 7.

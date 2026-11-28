@@ -37,10 +37,10 @@ every output line with the plugin name.
 ## Release
 
 `scaffold/release-plugin.mjs` (run by `just package`, or `npm run release` in a plugin folder)
-recreates `<plugin>/release/` as `build/` plus `README.md`, `CHANGES.md` and
-`LICENSE` (the plugin's own, else `sidecar/LICENSE`). It fails if `build/` lacks something the
-manifest promises, such as an unbuilt sidecar exe. Generated payloads are never
-edited by hand.
+recreates `<plugin>/release/` as `build/` plus `README.md`, `CHANGES.md`, a generated
+`NOTICE.md` ([Third-party notices](#third-party-notices)) and, if there is one, `LICENSE` (the
+plugin's own, else `sidecar/LICENSE`; no plugin has one today). It fails if `build/` lacks something
+the manifest promises, such as an unbuilt sidecar exe. Generated payloads are never edited by hand.
 
 ## Packaging and GitHub releases
 
@@ -146,8 +146,8 @@ opted-out plugin is:
   `--released` (`scripts/sidecar.mjs test|build --released`, `scripts/plugins.mjs test --released`).
 
 Nothing else changes: `just sync`, `just test` and `just dev` still use it, and naming it
-explicitly (`just package <id>`, `just test <id>`) still works. Currently only `test` is opted
-out. The helper is `scripts/released.mjs` (tested by `scripts/released.test.mjs`).
+explicitly (`just package <id>`, `just test <id>`) still works. No plugin is opted out at the
+moment. The helper is `scripts/released.mjs` (tested by `scripts/released.test.mjs`).
 
 ## Sidecars
 

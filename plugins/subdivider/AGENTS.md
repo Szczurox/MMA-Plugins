@@ -14,7 +14,7 @@ manifest.json             id subdivider, minAppVersion 0.13.2, procedure procedu
 src/index.ts              the two providers, string field defs
 src/procedure.ts          run(rows, cfg): kindOf(cfg) -> runStreet (mma.fetch) or runCounty (mma.sidecar)
 src/google.ts             GetMetadata payload and reply parsing (road, locality)
-src/utf8.ts               UTF-8 decoding, since the guest may have no TextDecoder
+src/utf8.ts               own UTF-8 decoding (MMA 0.13.2 does provide TextDecoder)
 test/procedure.test.mjs   mocked `mma.fetch` and `mma.sidecar`; runs against build/procedure.js
 sidecar/                  Rust crate mma-subdivider (serde, serde_json, ureq)
   src/main.rs               rows from `--input <file>` (stdin if absent) -> one JSON line per row; groups rows by country
@@ -22,7 +22,7 @@ sidecar/                  Rust crate mma-subdivider (serde, serde_json, ureq)
   (cache)                   scaffold/sidecar/cache.rs, shared with other sidecars, included from main.rs with `#[path]`
   src/fetch.rs              geoBoundaries only: API lookup, download, and the use of the cache
   src/index.rs              GeoJSON parsing, grid index, point-in-polygon, nearest-within-2-km
-road.js                   reference only: the Map-Making Helper userscript the road logic is taken from
+data-notice.md            data credits for the release's generated NOTICE.md
 ```
 
 - The host only exposes `mma.fetch` and `mma.sidecar` to `run`-shaped procedures; calling them from
@@ -37,8 +37,9 @@ road.js                   reference only: the Map-Making Helper userscript the r
 
 - One POST to Google's `GetMetadata` takes up to 50 pano ids as `[[2, id]]` entries and answers one
   entry per id, in order. Reply paths were found by reading real replies:
-  - road: `entry[5][0][12][0][0][0][2][0]`, the first link's name. This is `links[0].description`
-    in `road.js` (`parseMetadata`), which gets it from the page's Maps JS API instead.
+  - road: `entry[5][0][12][0][0][0][2][0]`, the first link's name. The road logic comes from the
+    Map-Making Helper userscript (`road.js`, not in this repo), where it is `links[0].description`
+    (`parseMetadata`), read from the page's Maps JS API instead.
   - locality: `entry[3][2]` is the description's parts, `[[text, lang], ...]`, usually
     `["<street or address>", "<Locality>, <Region>"]` or just `["<Locality>, <Region>"]`. Locality
     is the last part's text before its last comma. A last part without a comma is ignored: a lone
@@ -88,7 +89,7 @@ road.js                   reference only: the Map-Making Helper userscript the r
 - Attribution: geoBoundaries and each country's own source licence, which its API reports per
   country (seen for Australia: ABS, CC BY 4.0; USA: public domain; Germany: Data licence Germany
   attribution; Brazil: CC BY 3.0 IGO; Russia: ODbL). The geoBoundaries compilation's own terms were
-  not checked. Keep the notice in the README.
+  not checked. Keep the notice in the README and in `data-notice.md`.
 
 ## What was tried and dropped
 

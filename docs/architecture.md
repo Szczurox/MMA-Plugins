@@ -13,19 +13,21 @@ MMA-Plugins/
     tsconfig.json
     README.md
     CHANGES.md           per-version change log; feeds the release notes
+    data-notice.md       data sources and their required wording, optional
     src/index.ts[x]      UI entry point
     src/procedure.ts     enrichment procedure, optional
     test/                procedure tests, optional
     sidecar/             Rust helper crate, optional
     build/               generated: installable runtime payload
-    release/             generated: build/ + README + CHANGES.md + LICENSE
+    release/             generated: build/ + README + CHANGES.md + NOTICE.md
   scaffold/              shared build, release and dev scripts, SDK typings
     sidecar/cache.rs     on-disk download cache that sidecars include as a module
   scripts/               repo task scripts driven by the justfile
   templates/             plugin templates used by `just new`
   justfile               sync, dev, test, package, release and new recipes
   docs/                  this documentation
-  .claude/rules/         implementation and verification rules
+  .github/workflows/     the Release workflow
+  .claude/rules/         implementation, verification, changelog and repository rules
 ```
 
 Each plugin is independent. Shared tooling lives in `scaffold/` and is never
@@ -45,7 +47,8 @@ modules for sidecars (`scaffold/sidecar/`) are the same: a sidecar includes one 
 | `sidecar/`             | Optional Rust crate; its binary ships as `sidecar/<name>.exe` (Windows) or `sidecar/<name>`   |
 | `README.md`            | Documentation, added to `release/`                                                            |
 | `CHANGES.md`           | `## <version>` entries, newest first; the entry for the released version is the release notes |
-| `LICENSE`              | License, added to `release/` only (the plugin's own, else `sidecar/LICENSE`)                  |
+| `data-notice.md`       | Data credits, written by hand; goes into the generated `release/NOTICE.md` (`build-flow.md`)  |
+| `LICENSE`              | Optional, added to `release/` only (the plugin's own, else `sidecar/LICENSE`); none today     |
 
 The plugin id is also its folder name, storage namespace and sidecar key.
 Never change it casually.

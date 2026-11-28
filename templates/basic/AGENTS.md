@@ -5,7 +5,7 @@ sidecar. Use it for sidebars, viewer integration or anything that does not
 enrich location data. Replace the TODOs below as the plugin takes shape.
 
 ```text
-manifest.json    id __ID__, minAppVersion 0.10.8, no procedure
+manifest.json    id __ID__, minAppVersion 0.13.2, no procedure
 package.json     build, dev and release scripts using ../../scaffold
 tsconfig.json    extends the shared base; src plus the SDK typings
 src/index.ts     registerPlugin with an empty activate()

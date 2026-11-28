@@ -1,4 +1,4 @@
-// __TITLE__. Targets MMA 0.10.x.
+// __TITLE__. Targets MMA 0.13.x.
 
 const { registerPlugin } = MMA;
 

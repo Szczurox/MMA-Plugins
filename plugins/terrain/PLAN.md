@@ -1,4 +1,4 @@
-# Terrain – plan (v2.0, 2026-11-28)
+# Terrain – plan (2026-11-28)
 
 Target: MMA **0.13.2**.
 
@@ -16,7 +16,7 @@ ask: is it over-engineering, and does it serve this goal?
 ## 2. State
 
 **Phase 1 is built**: find the blobs around the map's locations, store them in the map, draw them,
-heal after deletions. It has **not been tried in MMA's interface** yet (§7).
+heal after deletions. It has been run in MMA; what is still unchecked there is listed in §7.
 
 **Later, in this order:** (2) which locations see which blob, each location holding the ids it
 sees (`sidecar/src/polar.rs` has the tested ray casting; nothing calls it yet); (3) Pointer aims
@@ -110,6 +110,8 @@ not (about 12 bytes each). The sidebar shows the share of the map's locations th
   next Find; the result is the same blobs again.
 
 ## 6. MMA 0.13.2 facts relied on (read from `ccmdi/mma` at `v0.13.2`)
+
+What other plugins also need to know is in `docs/mma-behaviour.md`.
 
 - `Edit.locations` with `put` merges `extra` by JSON merge patch (RFC 7396): other keys stay,
   `null` removes the key. One call is one undo step; a new step clears redo.
