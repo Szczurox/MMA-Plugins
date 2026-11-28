@@ -108,6 +108,9 @@ jobs:
         with:
           name: sidecar-macos-arm64
           path: dist/sidecars/macos-arm64
+      # Packaging writes each release's NOTICE.md from the sidecars' dependencies, with Cargo.
+      - name: Rust toolchain
+        run: rustup update stable
       - name: Plugin tests
         # The sidecars' Rust tests already ran on every platform in the sidecars job.
         run: node scripts/plugins.mjs test --no-sidecar --released

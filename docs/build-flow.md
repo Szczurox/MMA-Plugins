@@ -97,8 +97,8 @@ The workflow's jobs:
    `release/` (`MMA_SIDECAR_DIR` points at the downloaded binaries) and zips it.
 4. **publish** (skipped in build-only mode): `scripts/release-upload.mjs` creates one release
    per new version, tag `<id>-v<version>`, with the plugin's archives (one per system when it has a sidecar),
-   notes from the `CHANGES.md` entry plus the install steps for each system (and a note on the
-   per-system archives, and a source link, for GPL sidecars), and recreates the rolling `bundle` release with the per-platform
+   notes from the `CHANGES.md` entry plus the install steps for each system (and, for a plugin with
+   a sidecar, a note on the per-system archives), and recreates the rolling `bundle` release with the per-platform
    all-plugins zips, marked as the repository's latest release. It refuses to run outside Actions.
 
 If a run fails, fix the cause and start it again with `just release` (or push a fix that touches a
@@ -107,6 +107,25 @@ tags releases every plugin.
 
 The README's Download links open each plugin's releases filtered by its tag
 prefix (`releases?q=<id>-v`), newest first, so they never need updating.
+
+### Third-party notices
+
+Assembling a release writes `release/NOTICE.md` (`scaffold/notices.mjs`, called by
+`scaffold/release-plugin.mjs`), so `just package` and the Release workflow (which `just release`
+starts) generate it from what they are packaging; every platform's archive carries it. It is never
+committed, and release notes do not mention it. Packaging therefore needs Cargo for a plugin with a
+sidecar, also on the workflow's package job. The only part to keep up by hand is a plugin's
+`data-notice.md`.
+
+It holds the plugin's `data-notice.md` (written by hand: data sources and their required wording)
+and only the code notices a licence requires for what ships: the sidecar's Rust libraries on all
+release platforms, npm packages bundled into the built JavaScript, and for sidecars the Rust
+standard library and the MinGW-w64 runtime. The workflow builds Windows sidecars with MinGW, so
+that runtime is in the released Windows binaries; its text is kept in
+`scaffold/notices/mingw-w64-runtime.txt`. Packaging fails on a library without a licence file, or
+with a licence file in a subfolder that nobody has reviewed (`BUNDLED` in the script), so a
+dependency change can stop a release until it is reviewed; run `just package` before pushing one.
+A plugin with nothing to list gets no `NOTICE.md`.
 
 ### Leaving a plugin out of releases
 
@@ -127,8 +146,8 @@ opted-out plugin is:
   `--released` (`scripts/sidecar.mjs test|build --released`, `scripts/plugins.mjs test --released`).
 
 Nothing else changes: `just sync`, `just test` and `just dev` still use it, and naming it
-explicitly (`just package <id>`, `just test <id>`) still works. Currently `terrain` and `test`
-are opted out. The helper is `scripts/released.mjs` (tested by `scripts/released.test.mjs`).
+explicitly (`just package <id>`, `just test <id>`) still works. Currently only `test` is opted
+out. The helper is `scripts/released.mjs` (tested by `scripts/released.test.mjs`).
 
 ## Sidecars
 
@@ -144,12 +163,11 @@ whose dependencies contain C code needs a C compiler:
 
 | Platform | Needs besides Rust |
 | --- | --- |
-| Windows | MSYS2's MinGW gcc (https://www.msys2.org, then `pacman -S mingw-w64-x86_64-gcc` in it; `C:\msys64\mingw64\bin` is found even when it is not on PATH) and the GNU target: `rustup target add x86_64-pc-windows-gnu`. The GNU target is used because MSVC cannot compile C libraries such as om-file-format. |
+| Windows | MSYS2's MinGW gcc (https://www.msys2.org, then `pacman -S mingw-w64-x86_64-gcc` in it; `C:\msys64\mingw64\bin` is found even when it is not on PATH) and the GNU target: `rustup target add x86_64-pc-windows-gnu`. Every sidecar is built for the GNU target, here and in the Release workflow. |
 | Linux | a C compiler, e.g. `apt install build-essential` |
 | macOS | Xcode's command line tools: `xcode-select --install` |
 
-Nothing else: no Docker, no libclang, no setup script. (`weatherPlus` vendors its one awkward
-dependency, so it builds from a plain checkout; see `plugins/weatherPlus/sidecar/vendor/README.md`.)
+Nothing else: no Docker, no libclang, no setup script.
 On Windows the recipes build with `--target x86_64-pc-windows-gnu`, so a bare `cargo build` in a
 sidecar folder produces a different (MSVC) build there; use the recipe.
 

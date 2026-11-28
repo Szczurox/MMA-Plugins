@@ -1,0 +1,19 @@
+/* MMA's sidebar body is a flex column, so a tall sidebar squeezes its sections and they cut off
+   their own content. Keep their natural height and let the body scroll, as MMA's generator does.
+   If MMA's class names change this stops applying and nothing else breaks. */
+.terrain-sidebar .plugin-sidebar__body > * {
+	flex-shrink: 0;
+}
+
+/* The landmark list scrolls by itself, so a long one leaves the rest of the sidebar in reach. */
+.terrain-landmarks {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	max-height: 40vh;
+	overflow-y: auto;
+}
+
+.terrain-landmarks > * {
+	flex-shrink: 0;
+}

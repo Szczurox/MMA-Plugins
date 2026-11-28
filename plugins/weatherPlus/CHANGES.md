@@ -3,6 +3,14 @@
 Newest first. Each released version needs a `## <version>` entry; its text becomes the
 GitHub release notes.
 
+## 0.3.2
+
+- ERA5, the backup for what the satellite data can't answer, now comes from Google's public copy instead of Open-Meteo.
+- New "Cloud data source" field shows whether each value is from Satellite or ERA5. ERA5 values are less certain.
+- To add the source to locations enriched earlier, tick both Weather+ fields and enrich again.
+- On coasts, ERA5 values now come from the nearest grid point, so a few differ from before.
+- Values from ERA5 now download much more data.
+
 ## 0.3.1
 
 - Much more accurate cloud cover: it now comes from NASA satellite observations (2001 on), with far

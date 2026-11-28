@@ -1,0 +1,929 @@
+{
+	"name": "labels-map",
+	"customCoordinates": [
+		{
+			"lat": 50.971053995673834,
+			"lng": 16.79050019221595,
+			"heading": 207.65095106693974,
+			"pitch": 15.478418950562059,
+			"zoom": 0.0,
+			"panoId": null,
+			"countryCode": null,
+			"stateCode": null,
+			"extra": {
+				"tags": ["golden:distance", "tf:peak SW"],
+				"panoId": "H-2NK48Rk8Sv-fByJPOX5g"
+			}
+		},
+		{
+			"lat": 50.89643692790038,
+			"lng": 16.75818627208127,
+			"heading": 227.78002030160593,
+			"pitch": 8.76797351677844,
+			"zoom": 0.0,
+			"panoId": null,
+			"countryCode": null,
+			"stateCode": null,
+			"extra": {
+				"tags": ["golden:distance", "tf:peak SW"],
+				"panoId": "xBhJwO1qKqzZ0fjQTTDxNg"
+			}
+		},
+		{
+			"lat": 51.059178326181055,
+			"lng": 16.81525533839516,
+			"heading": 199.8071533063275,
+			"pitch": 11.565112721340299,
+			"zoom": 0.0,
+			"panoId": null,
+			"countryCode": null,
+			"stateCode": null,
+			"extra": {
+				"tags": ["tf:peak S", "golden:distance"],
+				"panoId": "Qa7qbGjKZrD4K0umWUNRdw"
+			}
+		},
+		{
+			"lat": 50.93840240237719,
+			"lng": 16.713611886974817,
+			"heading": 176.50044760647063,
+			"pitch": 2.807646081351095,
+			"zoom": 0.0,
+			"panoId": null,
+			"countryCode": null,
+			"stateCode": null,
+			"extra": {
+				"tags": ["tf:peak S", "golden:distance"],
+				"panoId": "RUQ-GLh28UPqQzNLSLyZug"
+			}
+		},
+		{
+			"lat": 50.96929620416396,
+			"lng": 16.60704459304768,
+			"heading": 150.65121488340782,
+			"pitch": 2.9434458263913967,
+			"zoom": 0.0,
+			"panoId": null,
+			"countryCode": null,
+			"stateCode": null,
+			"extra": {
+				"tags": ["golden:distance", "tf:peak SE"],
+				"panoId": "nP4syiMvqT5RD6wCvx2sXw"
+			}
+		},
+		{
+			"lat": 51.019315267263586,
+			"lng": 16.7048852437438,
+			"heading": 179.1873333739047,
+			"pitch": 3.0268863260193086,
+			"zoom": 0.0,
+			"panoId": null,
+			"countryCode": null,
+			"stateCode": null,
+			"extra": {
+				"tags": ["tf:peak S", "golden:distance"],
+				"panoId": "vM3XkB7XoFwKfpY8LkYENA"
+			}
+		},
+		{
+			"lat": 51.087401108324485,
+			"lng": 16.69671770407265,
+			"heading": 178.29274025862688,
+			"pitch": 3.129274421518801,
+			"zoom": 0.0,
+			"panoId": null,
+			"countryCode": null,
+			"stateCode": null,
+			"extra": {
+				"tags": ["golden:distance", "tf:peak S"],
+				"panoId": "S0wylWscZ6b5P2UnP0vWaw"
+			}
+		},
+		{
+			"lat": 50.94807047434561,
+			"lng": 16.991002889382134,
+			"heading": 240.4573916353212,
+			"pitch": 1.0091395785021433,
+			"zoom": 0.0,
+			"panoId": null,
+			"countryCode": null,
+			"stateCode": null,
+			"extra": {
+				"tags": ["golden:distance", "tf:peak SW"],
+				"panoId": "XSRywL7BXv2CmpOyZnh3Xg"
+			}
+		},
+		{
+			"lat": 50.84268866046305,
+			"lng": 16.85955237146352,
+			"heading": 281.18097885769595,
+			"pitch": 6.981639850030774,
+			"zoom": 0.0,
+			"panoId": "YRrUd8C9y9qnMe7dzYDtEw",
+			"countryCode": null,
+			"stateCode": null,
+			"extra": { "tags": ["golden:distance", "tf:peak W"] }
+		},
+		{
+			"lat": 50.82492637268705,
+			"lng": 17.06085725236768,
+			"heading": 278.361840638247,
+			"pitch": 2.3128432549423366,
+			"zoom": 0.0,
+			"panoId": null,
+			"countryCode": null,
+			"stateCode": null,
+			"extra": {
+				"tags": ["golden:distance", "tf:peak W"],
+				"panoId": "DSgu_8dYPIqmboJMOHgxYw"
+			}
+		},
+		{
+			"lat": 50.914382801860484,
+			"lng": 17.14498725414222,
+			"heading": 261.1288345583096,
+			"pitch": 2.7401375814376934,
+			"zoom": 0.0,
+			"panoId": null,
+			"countryCode": null,
+			"stateCode": null,
+			"extra": {
+				"tags": ["golden:distance", "tf:peak W"],
+				"panoId": "wDARq4n8el8b7ToADzzrjw"
+			}
+		},
+		{
+			"lat": 51.00590414180528,
+			"lng": 17.18538604948974,
+			"heading": 229.75968235535083,
+			"pitch": 0.8400039230323415,
+			"zoom": 0.0,
+			"panoId": null,
+			"countryCode": null,
+			"stateCode": null,
+			"extra": {
+				"tags": ["golden:distance", "tf:skip"],
+				"panoId": "Yg9YcXvGe1AoDr_m8ItJSg"
+			}
+		},
+		{
+			"lat": 51.03430937631285,
+			"lng": 16.62612096541665,
+			"heading": 163.64389009297506,
+			"pitch": 1.2087674946543245,
+			"zoom": 0.0,
+			"panoId": null,
+			"countryCode": null,
+			"stateCode": null,
+			"extra": {
+				"tags": ["golden:distance", "tf:peak S"],
+				"panoId": "PIgHSTUYCkQHYPaKXOqpLQ"
+			}
+		},
+		{
+			"lat": 51.101629002943895,
+			"lng": 16.588375930058113,
+			"heading": 161.9610456141577,
+			"pitch": 0.9160086352737977,
+			"zoom": 0.0,
+			"panoId": null,
+			"countryCode": null,
+			"stateCode": null,
+			"extra": {
+				"tags": ["golden:distance", "tf:peak S"],
+				"panoId": "1uGsSQHTCdHEWDEzre-WcA"
+			}
+		},
+		{
+			"lat": 51.16762701085253,
+			"lng": 16.555612565366797,
+			"heading": 159.63434219143036,
+			"pitch": 2.046641281463593,
+			"zoom": 0.0,
+			"panoId": null,
+			"countryCode": null,
+			"stateCode": null,
+			"extra": {
+				"tags": ["golden:distance", "tf:peak S"],
+				"panoId": "ebp3nAzgtP8ReShfa9-vbw"
+			}
+		},
+		{
+			"lat": 51.11909786889627,
+			"lng": 16.37660183661003,
+			"heading": 140.6510375237068,
+			"pitch": 2.1212551674224898,
+			"zoom": 0.0,
+			"panoId": "ojs4ByzL_x6Dz_SW0H1L0g",
+			"countryCode": null,
+			"stateCode": null,
+			"extra": { "tags": ["golden:distance", "tf:peak SE"] }
+		},
+		{
+			"lat": 51.15833853221642,
+			"lng": 16.764859477079778,
+			"heading": 187.65670792010005,
+			"pitch": 1.6875393601647346,
+			"zoom": 0.0,
+			"panoId": null,
+			"countryCode": null,
+			"stateCode": null,
+			"extra": {
+				"tags": ["golden:distance", "tf:peak S"],
+				"panoId": "7YwdRHNmCG6djqMzDAW9Bg"
+			}
+		},
+		{
+			"lat": 51.1475516681198,
+			"lng": 16.263506510639026,
+			"heading": 135.1192423414063,
+			"pitch": 1.8608458461688286,
+			"zoom": 0.0,
+			"panoId": null,
+			"countryCode": null,
+			"stateCode": null,
+			"extra": {
+				"tags": ["golden:distance", "tf:peak SE", "tf:ridge SW"],
+				"panoId": "WC9ECK8n7G1j7NIi4DItTw"
+			}
+		},
+		{
+			"lat": 51.185416360543904,
+			"lng": 16.036273895490538,
+			"heading": 145.2827916776647,
+			"pitch": 2.642999973855268,
+			"zoom": 0.0,
+			"panoId": null,
+			"countryCode": null,
+			"stateCode": null,
+			"extra": {
+				"tags": ["golden:distance", "tf:ridge S"],
+				"panoId": "Zb6WNLhrn0QaU3gPckvCsQ"
+			}
+		},
+		{
+			"lat": 51.23682640434604,
+			"lng": 15.903763953328621,
+			"heading": 134.7489782139622,
+			"pitch": 1.7950575139046663,
+			"zoom": 0.0,
+			"panoId": null,
+			"countryCode": null,
+			"stateCode": null,
+			"extra": {
+				"tags": ["tf:ridge S", "golden:distance"],
+				"panoId": "jLk6WG0FqRbjGOmLwaKTGw"
+			}
+		},
+		{
+			"lat": 52.39182300989289,
+			"lng": 16.869056265442296,
+			"heading": 48.21883010864258,
+			"pitch": 0.0,
+			"zoom": 0.0,
+			"panoId": null,
+			"countryCode": null,
+			"stateCode": null,
+			"extra": { "tags": ["tf:none"], "panoId": "5rp9Sc2jEjkFEXJabg_h2A" }
+		},
+		{
+			"lat": 52.42429875168828,
+			"lng": 16.9412865054308,
+			"heading": 119.23269653320312,
+			"pitch": 0.0,
+			"zoom": 0.0,
+			"panoId": null,
+			"countryCode": null,
+			"stateCode": null,
+			"extra": { "tags": ["tf:none"], "panoId": "_JCEGjqEfJphVOa8JolS4w" }
+		},
+		{
+			"lat": 52.23150882966283,
+			"lng": 21.007906556650923,
+			"heading": 160.01580810546875,
+			"pitch": 0.0,
+			"zoom": 0.0,
+			"panoId": "rVUGAcgCTriyzXfu4HGS5A",
+			"countryCode": null,
+			"stateCode": null,
+			"extra": { "tags": ["tf:none"] }
+		},
+		{
+			"lat": 53.12568344907875,
+			"lng": 23.16804825233778,
+			"heading": 232.61935424804688,
+			"pitch": 0.0,
+			"zoom": 0.0,
+			"panoId": null,
+			"countryCode": null,
+			"stateCode": null,
+			"extra": { "tags": ["tf:none"], "panoId": "cw2i7Hk4N615PV0gKuEHEw" }
+		},
+		{
+			"lat": 60.82876937817781,
+			"lng": 25.88694373766099,
+			"heading": 232.18160110480815,
+			"pitch": 0.48737151822679436,
+			"zoom": 0.0,
+			"panoId": null,
+			"countryCode": null,
+			"stateCode": null,
+			"extra": { "tags": ["tf:none"], "panoId": "abLpOSrzucmpELAv8WB86Q" }
+		},
+		{
+			"lat": 40.72763183424124,
+			"lng": -73.99806352158198,
+			"heading": 304.1607360839844,
+			"pitch": 0.0,
+			"zoom": 0.0,
+			"panoId": null,
+			"countryCode": null,
+			"stateCode": null,
+			"extra": { "tags": ["tf:none"], "panoId": "hcigupJ8s-o6_Do4LlYjQg" }
+		},
+		{
+			"lat": -31.582630441639818,
+			"lng": 129.86108976038065,
+			"heading": 250.10088192309226,
+			"pitch": 7.859971356275366,
+			"zoom": 0.0,
+			"panoId": null,
+			"countryCode": null,
+			"stateCode": null,
+			"extra": { "tags": ["tf:none"], "panoId": "KltclwumBrez6zGn0vnv1Q" }
+		},
+		{
+			"lat": -25.220922926052637,
+			"lng": 131.04481028229253,
+			"heading": 253.77018009731054,
+			"pitch": 2.251044800854416,
+			"zoom": 0.0,
+			"panoId": null,
+			"countryCode": null,
+			"stateCode": null,
+			"extra": {
+				"tags": ["tf:monolith S", "tf:peak W"],
+				"panoId": "yLl-4ZynLQ4l7ww4yVNsPQ"
+			}
+		},
+		{
+			"lat": -32.43245807148568,
+			"lng": 124.13995214435805,
+			"heading": 86.32601214431794,
+			"pitch": 5.076050303122287,
+			"zoom": 0.0,
+			"panoId": null,
+			"countryCode": null,
+			"stateCode": null,
+			"extra": { "tags": ["tf:none"], "panoId": "Ez-gU402S8g8mMHgw_n5aQ" }
+		},
+		{
+			"lat": 52.52278067875454,
+			"lng": 13.407179850649104,
+			"heading": 332.6229553222656,
+			"pitch": 0.0,
+			"zoom": 0.0,
+			"panoId": null,
+			"countryCode": null,
+			"stateCode": null,
+			"extra": { "tags": ["tf:none"], "panoId": "E-jEWpOaO_SpODQMsy5PZA" }
+		},
+		{
+			"lat": 61.421310239167624,
+			"lng": 25.065522359952343,
+			"heading": 198.11959838867188,
+			"pitch": 0.0,
+			"zoom": 0.0,
+			"panoId": "q4Qb_Fvaeyfl3r6rQH7g2g",
+			"countryCode": null,
+			"stateCode": null,
+			"extra": { "tags": ["tf:none"] }
+		},
+		{
+			"lat": 61.35946548230286,
+			"lng": 26.548504680471872,
+			"heading": 7.852757875969907,
+			"pitch": -2.0993592226709126,
+			"zoom": 0.0,
+			"panoId": null,
+			"countryCode": null,
+			"stateCode": null,
+			"extra": { "tags": ["tf:none"], "panoId": "lXoBdF9vqX44RqNB-VFaNA" }
+		},
+		{
+			"lat": 63.01995997882597,
+			"lng": 52.32677343127712,
+			"heading": 226.15059729075716,
+			"pitch": -2.4386575842342353,
+			"zoom": 0.0,
+			"panoId": null,
+			"countryCode": null,
+			"stateCode": null,
+			"extra": { "tags": ["tf:none"], "panoId": "G2WPD9JbQqFf8-aFMx2uOQ" }
+		},
+		{
+			"lat": 55.31483426726809,
+			"lng": 31.452522888639013,
+			"heading": 139.9346739793346,
+			"pitch": 15.248323485136183,
+			"zoom": 0.0,
+			"panoId": null,
+			"countryCode": null,
+			"stateCode": null,
+			"extra": { "tags": ["tf:none"], "panoId": "cAx51V0cmVPkAN_hhIQ5fA" }
+		},
+		{
+			"lat": 45.502241879589015,
+			"lng": 109.60738950265956,
+			"heading": 142.309363839853,
+			"pitch": 15.510874934547118,
+			"zoom": 0.0,
+			"panoId": null,
+			"countryCode": null,
+			"stateCode": null,
+			"extra": { "tags": ["tf:none"], "panoId": "1elD7ghoG63jW3iMRnXaDw" }
+		},
+		{
+			"lat": -31.965264306262547,
+			"lng": 115.7910292392216,
+			"heading": 321.8790588725075,
+			"pitch": 5.698294555517165,
+			"zoom": 0.0,
+			"panoId": null,
+			"countryCode": null,
+			"stateCode": null,
+			"extra": { "tags": ["tf:none"], "panoId": "2eUuZnxcjxEdhM2icrPt2g" }
+		},
+		{
+			"lat": 6.434309770556538,
+			"lng": 3.5478600824582025,
+			"heading": 263.2613633055751,
+			"pitch": 11.369104010496628,
+			"zoom": 0.0,
+			"panoId": null,
+			"countryCode": null,
+			"stateCode": null,
+			"extra": { "tags": ["tf:none"], "panoId": "TYr4SMgwQ2vj8d8mdMhtPw" }
+		},
+		{
+			"lat": 38.43503958233413,
+			"lng": -97.24306845014614,
+			"heading": 93.12375949953783,
+			"pitch": 14.517168483045978,
+			"zoom": 0.0,
+			"panoId": null,
+			"countryCode": null,
+			"stateCode": null,
+			"extra": { "tags": ["tf:none"], "panoId": "uAZLikMMIW0r0deVGI_jag" }
+		},
+		{
+			"lat": 45.73098296138594,
+			"lng": 62.9833667916708,
+			"heading": 281.4775013938563,
+			"pitch": 5.153124512942625,
+			"zoom": 0.0,
+			"panoId": null,
+			"countryCode": null,
+			"stateCode": null,
+			"extra": { "tags": ["tf:none"], "panoId": "2f6kGCNyxdNU3r6wkQJfkw" }
+		},
+		{
+			"lat": 40.424431390122756,
+			"lng": -3.6903627690083143,
+			"heading": 18.508726473489865,
+			"pitch": 0.1414041805965809,
+			"zoom": 0.0,
+			"panoId": null,
+			"countryCode": null,
+			"stateCode": null,
+			"extra": { "tags": ["tf:none"], "panoId": "9_huj6wWSLNH_uHUjawupg" }
+		},
+		{
+			"lat": 46.897310529197256,
+			"lng": 7.991520256622251,
+			"heading": 105.05153107587219,
+			"pitch": 9.788332005188408,
+			"zoom": 0.0,
+			"panoId": null,
+			"countryCode": null,
+			"stateCode": null,
+			"extra": {
+				"tags": ["tf:valley SE", "tf:ridge SE", "tf:ridge NW"],
+				"panoId": "JGEczVokQ8bcdZAtSDtCcw"
+			}
+		},
+		{
+			"lat": 46.419738930894766,
+			"lng": 6.972801991987726,
+			"heading": 145.2989977819493,
+			"pitch": 7.13905138840596,
+			"zoom": 0.0,
+			"panoId": null,
+			"countryCode": null,
+			"stateCode": null,
+			"extra": {
+				"tags": [
+					"tf:valley SE",
+					"tf:ridge SE",
+					"tf:ridge SW",
+					"tf:ridge N"
+				],
+				"panoId": "VEdwv62yDTxXDB51kdULdg"
+			}
+		},
+		{
+			"lat": 46.29026152528989,
+			"lng": 8.505496295167172,
+			"heading": 170.45832638653374,
+			"pitch": 5.407897536403894,
+			"zoom": 0.0,
+			"panoId": null,
+			"countryCode": null,
+			"stateCode": null,
+			"extra": {
+				"tags": ["tf:valley S", "tf:ridge S"],
+				"panoId": "cXJHTWi6_GGoVi7xGZCoAQ"
+			}
+		},
+		{
+			"lat": -37.346827657853176,
+			"lng": 142.77458264563694,
+			"heading": 270.86942057597713,
+			"pitch": 2.5227823399039266,
+			"zoom": 0.0,
+			"panoId": null,
+			"countryCode": null,
+			"stateCode": null,
+			"extra": {
+				"tags": ["tf:ridge W"],
+				"panoId": "Ws7rbppeVNzYEGgexRWMDA"
+			}
+		},
+		{
+			"lat": -25.355599357885534,
+			"lng": 131.87357199849663,
+			"heading": 167.1503455915804,
+			"pitch": 2.779174982948632,
+			"zoom": 0.0,
+			"panoId": null,
+			"countryCode": null,
+			"stateCode": null,
+			"extra": {
+				"tags": ["tf:mesa S"],
+				"panoId": "fDOoc-OV8MrOeLW8PKbLkw"
+			}
+		},
+		{
+			"lat": -25.34388227540847,
+			"lng": 131.8361134031302,
+			"heading": 158.322815870014,
+			"pitch": 1.1767051235810442,
+			"zoom": 0.0,
+			"panoId": null,
+			"countryCode": null,
+			"stateCode": null,
+			"extra": {
+				"tags": ["tf:mesa S"],
+				"panoId": "4bSeMHXv389Tb_5nEy3kIA"
+			}
+		},
+		{
+			"lat": -25.322774832803038,
+			"lng": 131.7877482110052,
+			"heading": 148.9799630294932,
+			"pitch": 1.8859201915897756,
+			"zoom": 0.0,
+			"panoId": null,
+			"countryCode": null,
+			"stateCode": null,
+			"extra": {
+				"tags": ["tf:mesa SE"],
+				"panoId": "ykAXsDeQjcdoRnPxLImepA"
+			}
+		}
+	],
+	"extra": {
+		"tags": {
+			"tf:valley S": { "order": 18 },
+			"tf:peak SW": { "order": 8 },
+			"tf:skip": { "order": 15 },
+			"tf:ridge S": { "order": 13 },
+			"tf:mesa S": { "order": 21 },
+			"tf:valley SE": { "order": 19 },
+			"tf:peak S": { "order": 10 },
+			"tf:none": { "order": 11 },
+			"tf:ridge SW": { "order": 16 },
+			"tf:peak W": { "order": 9 },
+			"tf:monolith S": { "order": 17 },
+			"tf:ridge N": { "order": 25 },
+			"tf:mesa SE": { "order": 22 },
+			"td:ridge NW": { "order": 27 },
+			"tf:peak SE": { "order": 12 },
+			"tf:ridge W": { "order": 23 },
+			"golden:distance": { "order": 7 },
+			"tf:ridge SE": { "order": 24 }
+		},
+		"fields": {
+			"id": {
+				"type": "number",
+				"label": "ID",
+				"values": null,
+				"comparison": null,
+				"interned": false,
+				"kind": "identity",
+				"clearable": false
+			},
+			"lat": {
+				"type": "number",
+				"label": "Latitude",
+				"values": null,
+				"comparison": null,
+				"interned": false,
+				"kind": "identity",
+				"clearable": false
+			},
+			"lng": {
+				"type": "number",
+				"label": "Longitude",
+				"values": null,
+				"comparison": null,
+				"interned": false,
+				"kind": "identity",
+				"clearable": false
+			},
+			"heading": {
+				"type": "number",
+				"label": "Heading",
+				"values": null,
+				"comparison": { "type": "circular", "period": 360 },
+				"interned": false,
+				"kind": "writable",
+				"clearable": false
+			},
+			"pitch": {
+				"type": "number",
+				"label": "Pitch",
+				"values": null,
+				"comparison": null,
+				"interned": false,
+				"kind": "writable",
+				"clearable": false
+			},
+			"zoom": {
+				"type": "number",
+				"label": "Zoom",
+				"values": null,
+				"comparison": null,
+				"interned": false,
+				"kind": "writable",
+				"clearable": false
+			},
+			"panoId": {
+				"type": "string",
+				"label": "Pano ID",
+				"values": null,
+				"comparison": null,
+				"interned": false,
+				"clearable": true
+			},
+			"tags": {
+				"type": "array",
+				"label": "Tags",
+				"values": null,
+				"comparison": null,
+				"interned": true,
+				"kind": "writable",
+				"clearable": false
+			},
+			"createdAt": {
+				"type": "date",
+				"label": "Created",
+				"values": null,
+				"comparison": null,
+				"interned": false,
+				"clearable": false
+			},
+			"modifiedAt": {
+				"type": "date",
+				"label": "Modified",
+				"values": null,
+				"comparison": null,
+				"interned": false,
+				"clearable": false
+			},
+			"tagCount": {
+				"type": "number",
+				"label": "Tag count",
+				"values": null,
+				"comparison": null,
+				"interned": false,
+				"kind": "virtual",
+				"clearable": false
+			},
+			"loadAsPanoId": {
+				"type": "boolean",
+				"label": "Load as pano ID",
+				"values": null,
+				"comparison": null,
+				"interned": false,
+				"kind": "writable",
+				"clearable": false
+			},
+			"altitude": {
+				"type": "number",
+				"label": "Altitude",
+				"values": null,
+				"comparison": null,
+				"interned": false
+			},
+			"countryCode": {
+				"type": "string",
+				"label": "Country code",
+				"values": null,
+				"comparison": null,
+				"interned": false
+			},
+			"cameraType": {
+				"type": "enum",
+				"label": "Camera type",
+				"values": [
+					{ "value": "gen1", "label": "Gen 1" },
+					{ "value": "gen2", "label": "Gen 2/3" },
+					{ "value": "gen4", "label": "Gen 4" },
+					{ "value": "badcam", "label": "Bad cam" },
+					{ "value": "tripod", "label": "Tripod" },
+					{ "value": "trekker", "label": "Trekker" }
+				],
+				"comparison": null,
+				"interned": false
+			},
+			"panoType": {
+				"type": "enum",
+				"label": "Pano type",
+				"values": [
+					{ "value": "2", "label": "Official" },
+					{ "value": "3", "label": "Unknown" },
+					{ "value": "10", "label": "User uploaded" }
+				],
+				"comparison": null,
+				"interned": false
+			},
+			"drivingDirection": {
+				"type": "number",
+				"label": "Driving direction",
+				"values": null,
+				"comparison": { "type": "circular", "period": 360 }
+			},
+			"uploaderName": {
+				"type": "string",
+				"label": "Uploader",
+				"values": null,
+				"comparison": null
+			},
+			"imageDate": {
+				"type": "month",
+				"label": "Image date",
+				"values": null,
+				"comparison": null,
+				"interned": false
+			},
+			"coverageDates": {
+				"type": "array",
+				"label": "Coverage dates",
+				"values": null,
+				"comparison": null
+			},
+			"datetime": {
+				"type": "date",
+				"label": "Exact date",
+				"values": null,
+				"comparison": null,
+				"interned": false
+			},
+			"timezone": {
+				"type": "enum",
+				"label": "Timezone",
+				"values": null,
+				"comparison": null
+			},
+			"subdivision": {
+				"label": "Subdivision",
+				"values": null,
+				"comparison": null,
+				"type": "string"
+			},
+			"copyrightYear": {
+				"type": "number",
+				"label": "Copyright year",
+				"values": null,
+				"comparison": { "type": "categorical" },
+				"interned": false
+			},
+			"moonPhase": {
+				"type": "string",
+				"label": "Moon phase",
+				"values": [
+					{ "value": "new", "label": "New moon" },
+					{ "value": "waxingCrescent", "label": "Waxing crescent" },
+					{ "value": "firstQuarter", "label": "First quarter" },
+					{ "value": "waxingGibbous", "label": "Waxing gibbous" },
+					{ "value": "full", "label": "Full moon" },
+					{ "value": "waningGibbous", "label": "Waning gibbous" },
+					{ "value": "lastQuarter", "label": "Last quarter" },
+					{ "value": "waningCrescent", "label": "Waning crescent" }
+				],
+				"comparison": null,
+				"interned": false
+			},
+			"moonIllumination": {
+				"type": "number",
+				"label": "Moon illumination (%)",
+				"values": null,
+				"comparison": null,
+				"interned": false
+			},
+			"moonDirection": {
+				"type": "string",
+				"label": "Moon direction",
+				"values": [
+					{ "value": "N", "label": "N" },
+					{ "value": "NE", "label": "NE" },
+					{ "value": "E", "label": "E" },
+					{ "value": "SE", "label": "SE" },
+					{ "value": "S", "label": "S" },
+					{ "value": "SW", "label": "SW" },
+					{ "value": "W", "label": "W" },
+					{ "value": "NW", "label": "NW" }
+				],
+				"comparison": null,
+				"interned": false
+			},
+			"moonAzimuth": {
+				"type": "number",
+				"label": "Moon azimuth",
+				"values": null,
+				"comparison": { "type": "circular", "period": 360 },
+				"interned": false
+			},
+			"moonAltitude": {
+				"type": "number",
+				"label": "Moon altitude",
+				"values": null,
+				"comparison": null,
+				"interned": false
+			},
+			"moonVisibility": {
+				"type": "string",
+				"label": "Moon visibility",
+				"values": [
+					{ "value": "yes", "label": "Visible" },
+					{ "value": "low", "label": "Marginal" },
+					{ "value": "no", "label": "Not visible" }
+				],
+				"comparison": null,
+				"interned": false
+			},
+			"locality": {
+				"type": "string",
+				"label": "Locality",
+				"values": null,
+				"comparison": null,
+				"interned": false
+			},
+			"road": {
+				"type": "string",
+				"label": "Road",
+				"values": null,
+				"comparison": null,
+				"interned": false
+			},
+			"secondarySubdivision": {
+				"type": "string",
+				"label": "Secondary subdivision",
+				"values": null,
+				"comparison": null
+			},
+			"sunAzimuth": {
+				"type": "number",
+				"label": "Sun azimuth",
+				"values": null,
+				"comparison": { "type": "circular", "period": 360 },
+				"interned": false
+			},
+			"sunAltitude": {
+				"type": "number",
+				"label": "Sun altitude",
+				"values": null,
+				"comparison": null,
+				"interned": false
+			},
+			"cloudCover": {
+				"type": "number",
+				"label": "Cloud cover (%)",
+				"values": null,
+				"comparison": null,
+				"interned": false
+			}
+		}
+	}
+}

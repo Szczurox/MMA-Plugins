@@ -12,16 +12,34 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { PLATFORMS, PLATFORM_TAGS, bundleArchive, pluginArchive } from "../scaffold/platforms.mjs";
-import { git, originRepo, planReleases, printPlan, root } from "./release-plan.mjs";
+import {
+	PLATFORMS,
+	PLATFORM_TAGS,
+	bundleArchive,
+	pluginArchive,
+} from "../scaffold/platforms.mjs";
+import {
+	git,
+	originRepo,
+	planReleases,
+	printPlan,
+	root,
+} from "./release-plan.mjs";
 
 if (process.env.GITHUB_ACTIONS !== "true") {
-	console.error("Releases are made by the Release workflow. Run `just release` to start it.");
+	console.error(
+		"Releases are made by the Release workflow. Run `just release` to start it.",
+	);
 	process.exit(1);
 }
 
 const dist = join(root, "dist");
-const gh = (a) => execFileSync("gh", a, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
+const gh = (a) =>
+	execFileSync("gh", a, {
+		cwd: root,
+		encoding: "utf8",
+		stdio: ["ignore", "pipe", "inherit"],
+	});
 
 const { plugins, omitted, bumped, problems } = planReleases({ ci: true });
 printPlan(plugins, omitted);
@@ -51,7 +69,9 @@ const write = (name, text) => {
 
 /** The archives of a plugin version: one per platform when it has a sidecar, else one zip. */
 function archivesOf(p) {
-	const names = p.sidecar ? PLATFORM_TAGS.map((t) => pluginArchive(p.id, p.version, t, true)) : [pluginArchive(p.id, p.version, null, false)];
+	const names = p.sidecar
+		? PLATFORM_TAGS.map((t) => pluginArchive(p.id, p.version, t, true))
+		: [pluginArchive(p.id, p.version, null, false)];
 	const missing = names.filter((n) => !existsSync(join(dist, n)));
 	if (missing.length > 0) {
 		console.error(`${p.id}: missing ${missing.join(", ")} in dist/`);
@@ -63,11 +83,20 @@ function archivesOf(p) {
 for (const p of bumped) {
 	const zips = archivesOf(p);
 	let notes = `## ${p.name} ${p.version}\n\n${p.notes}\n\n${INSTALL}\n`;
-	if (p.sidecar) {
-		notes += `\n${PLATFORM_NOTE}\n`;
-		if (repo) notes += `\nIncludes the GPL-2.0-only native helper \`${p.sidecar.name}\`; its source is at https://github.com/${repo}/tree/${p.tag}/plugins/${p.folder}/sidecar\n`;
-	}
-	gh(["release", "create", p.tag, ...zips, "--target", sha, "--title", `${p.name} ${p.version}`, "--notes-file", write(`${p.id}.md`, notes), "--latest=false"]);
+	if (p.sidecar) notes += `\n${PLATFORM_NOTE}\n`;
+	gh([
+		"release",
+		"create",
+		p.tag,
+		...zips,
+		"--target",
+		sha,
+		"--title",
+		`${p.name} ${p.version}`,
+		"--notes-file",
+		write(`${p.id}.md`, notes),
+		"--latest=false",
+	]);
 	console.log(`[publish] ${p.tag}`);
 }
 
@@ -78,10 +107,23 @@ if (bumped.length > 0) {
 		// No earlier bundle release.
 	}
 	const bundles = PLATFORM_TAGS.map((t) => join(dist, bundleArchive(t)));
-	for (const b of bundles) if (!existsSync(b)) throw new Error(`missing ${b}`);
+	for (const b of bundles)
+		if (!existsSync(b)) throw new Error(`missing ${b}`);
 	const table = plugins.map((p) => `| ${p.name} | ${p.version} |`).join("\n");
 	const note = `Every plugin at its current version, ${SYSTEMS}\n\n| Plugin | Version |\n| --- | --- |\n${table}\n\n${INSTALL}\n`;
-	gh(["release", "create", "bundle", ...bundles, "--target", sha, "--title", "Bundle (all plugins)", "--notes-file", write("bundle.md", note), "--latest"]);
+	gh([
+		"release",
+		"create",
+		"bundle",
+		...bundles,
+		"--target",
+		sha,
+		"--title",
+		"Bundle (all plugins)",
+		"--notes-file",
+		write("bundle.md", note),
+		"--latest",
+	]);
 	console.log("[publish] bundle");
 }
 if (repo) console.log(`\nDone: https://github.com/${repo}/releases`);

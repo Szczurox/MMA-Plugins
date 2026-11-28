@@ -3,12 +3,13 @@
 //   node scaffold/release-plugin.mjs <plugin-directory>
 //
 // Run it after the plugin has been built (`just package` does both). release/ is build/ plus
-// LICENSE (the plugin's own, else the sidecar's), README.md and CHANGES.md, recreated from scratch
-// each time.
+// LICENSE (the plugin's own, else the sidecar's), README.md, CHANGES.md and a generated NOTICE.md
+// (see notices.mjs), recreated from scratch each time.
 // Fails when build/ lacks something the manifest promises, e.g. an unbuilt sidecar exe.
 
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { writeNotice } from "./notices.mjs";
 import { binaryName, targetPlatform } from "./platforms.mjs";
 
 export function releasePlugin(pluginDir) {
@@ -35,6 +36,7 @@ export function releasePlugin(pluginDir) {
 	for (const doc of ["README.md", "CHANGES.md"]) {
 		if (existsSync(join(src, doc))) copyFileSync(join(src, doc), join(out, doc));
 	}
+	writeNotice(src, out);
 
 	return { id: manifest.id, version: manifest.version, dir: out };
 }

@@ -1,15 +1,14 @@
 {
   "id": "terrain",
   "name": "Terrain",
-  "description": "TODO: one line describing what this plugin does",
-  "icon": "M3,3H21V21H3V3Z",
-  "version": "0.1.0",
+  "description": "Colours the mountains, ridges and hills that stick out around your locations on the map",
+  "icon": "M14,6L10.25,11L13.1,14.8L11.5,16C9.81,13.75 7,10 7,10L1,18H23L14,6Z",
+  "version": "0.2.0",
   "main": "index.js",
-  "procedure": "procedure.js",
-  "minAppVersion": "0.10.8",
+  "minAppVersion": "0.13.2",
   "sidecar": {
     "name": "mma-terrain",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "serve": []
   }
 }

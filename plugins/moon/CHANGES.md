@@ -3,6 +3,10 @@
 Newest first. Each released version needs a `## <version>` entry; its text becomes the
 GitHub release notes.
 
+## 0.1.31
+
+- Added a file crediting the code the plugin uses. No changes to how the plugin works.
+
 ## 0.1.30
 
 - Much more accurate Moon position: it could be off by several Moon widths, often too high. Enrich a

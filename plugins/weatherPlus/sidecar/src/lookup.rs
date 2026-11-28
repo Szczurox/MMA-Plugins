@@ -1,21 +1,22 @@
 //! `lookup`: read cloud cover for a batch of (lat, lng, time) rows from two public archives.
 //!
-//! Per row:
-//!   * first the satellite-based CERES cloud amount from NASA POWER (`power`, 1 degree, 2001 on);
-//!   * ERA5 from Open-Meteo (`era5`, 0.25 degree, 1940 on) when that has no value: earlier times,
-//!     the latest months (the satellite data runs about three months behind) and failed reads.
-//!
-//! Both are read with range requests.
+//! First every row is looked up in the satellite-based CERES cloud amount from NASA POWER (`power`,
+//! 1 degree, 2001 on). Only then are the rows it did not answer (the latest months, earlier times,
+//! gaps and failed reads) looked up together in ERA5 (`era5`, 0.25 degree, 1940 on), so that rows
+//! far apart but in the same hour share what is downloaded. Both are read with range requests.
 
-use crate::model::{Key, Row};
+use crate::cache::Cache;
+use crate::model::Row;
 use crate::power::{self, PowerKey};
-use crate::reader::read_keys;
-use crate::statics::{cache, load_elevation, set_cache_dir};
-use crate::{BASE, era5, http};
-use omfiles::reader::OmFileReader;
-use omfiles::traits::OmArrayVariable;
+use crate::{era5, http};
+use std::collections::HashMap;
 use std::io::Write;
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
+
+/// The names a reply says its value came from; the plugin declares the same ones (src/sources.ts).
+const SATELLITE: &str = "satellite";
+const ERA5: &str = "era5";
 
 /// A valid row: its index, its hour since 1970 and its satellite key (none before 2001).
 struct Located {
@@ -40,21 +41,8 @@ fn emit(out: &mut impl Write, v: serde_json::Value) {
     let _ = out.flush();
 }
 
-/// Print the dimensions of a remote file (a full URL, or a name under the ERA5 base).
-pub fn inspect(file: &str) {
-    let stats = Arc::new(http::Stats::default());
-    let agent = http::agent(4);
-    let url = if file.starts_with("http") { file.to_string() } else { format!("{BASE}/{file}") };
-    let backend = http::HttpBackend::open(agent, url, stats).expect("open");
-    let reader = OmFileReader::new(Arc::new(backend)).expect("om reader");
-    let arr = reader.expect_array().expect("array");
-    println!("{file}: dims {:?} chunks {:?}", arr.get_dimensions(), arr.get_chunk_dimensions());
-}
-
 pub fn run(input: Option<&str>, threads: usize, data_dir: Option<&str>) {
-    if let Some(dir) = data_dir {
-        set_cache_dir(dir);
-    }
+    let cache = Cache::for_plugin(data_dir, "weatherPlus");
     let mut out = std::io::stdout().lock();
     eprintln!("lookup: input {:?}, {threads} threads", input);
     let text = match input {
@@ -71,11 +59,23 @@ pub fn run(input: Option<&str>, threads: usize, data_dir: Option<&str>) {
             std::process::exit(2);
         }
     };
-    process(&rows, threads, out);
+    process(&rows, threads, &cache, out);
+}
+
+/// A row's value and where it came from: the satellite value, else what ERA5 gave.
+fn answer(satellite: Option<f32>, era5: Option<&Result<f32, String>>) -> Result<(f32, &'static str), String> {
+    if let Some(v) = satellite {
+        return Ok((v, SATELLITE));
+    }
+    match era5 {
+        Some(Ok(v)) if v.is_finite() => Ok((*v, ERA5)),
+        Some(Err(e)) => Err(e.clone()),
+        _ => Err("no data".into()),
+    }
 }
 
 /// Resolve every row and write one JSON line per row, then a `done` line, to `out`.
-fn process(rows: &[Row], threads: usize, mut out: impl Write) {
+fn process(rows: &[Row], threads: usize, cache: &Cache, mut out: impl Write) {
     let started = std::time::Instant::now();
     let pool = rayon::ThreadPoolBuilder::new().num_threads(threads.max(1)).build().unwrap();
     let stats = Arc::new(http::Stats::default());
@@ -91,14 +91,14 @@ fn process(rows: &[Row], threads: usize, mut out: impl Write) {
     }
 
     let wanted: Vec<PowerKey> = located.iter().filter_map(|l| l.satellite).collect();
-    let (satellite, blocks) = if wanted.is_empty() {
+    let (satellite, satellite_blocks) = if wanted.is_empty() {
         Default::default()
     } else {
-        let read = power::read_keys(&pool, &agent, &stats, cache(), wanted);
-        cache().prune(power::CACHE_PREFIX, power::CACHE_MAX_BYTES);
+        let read = power::read_keys(&pool, &agent, &stats, cache, wanted);
+        cache.prune(power::CACHE_PREFIX, power::CACHE_MAX_BYTES);
         read
     };
-    eprintln!("lookup: satellite values from {blocks} blocks done at {:.1}s", started.elapsed().as_secs_f64());
+    eprintln!("lookup: satellite values from {satellite_blocks} blocks done at {:.1}s", started.elapsed().as_secs_f64());
     if let Some(e) = satellite.values().find_map(|v| v.as_ref().err()) {
         emit(&mut out, serde_json::json!({ "warn": format!("satellite data failed for some rows, using ERA5: {e}") }));
     }
@@ -106,47 +106,45 @@ fn process(rows: &[Row], threads: usize, mut out: impl Write) {
     let satellite_value =
         |l: &Located| l.satellite.and_then(|k| satellite[&k].as_ref().ok().copied()).filter(|v| v.is_finite());
 
-    // Everything the satellite data did not answer goes to ERA5. Its land mask is only needed then.
-    let rest: Vec<&Located> = located.iter().filter(|l| satellite_value(l).is_none()).collect();
-    let elevation = if rest.is_empty() {
-        None
+    // Everything the satellite data did not answer goes to ERA5, all together.
+    let backup: HashMap<usize, Result<era5::Era5Key, String>> = located
+        .iter()
+        .filter(|l| satellite_value(l).is_none())
+        .map(|l| (l.n, era5::key(&rows[l.n], l.hour)))
+        .collect();
+    let wanted: Vec<era5::Era5Key> = backup.values().filter_map(|k| k.as_ref().ok().copied()).collect();
+    let (values, era5_blocks) = if wanted.is_empty() {
+        Default::default()
     } else {
-        match load_elevation(&agent, &stats, era5::ELEVATION, &[era5::NY as u64, era5::NX as u64]) {
-            Ok(e) => Some(e),
-            Err(e) => {
-                emit(&mut out, serde_json::json!({ "warn": format!("no ERA5 land mask, using nearest cell: {e}") }));
-                None
-            }
-        }
+        let read = era5::read_keys(&pool, &agent, &stats, cache, wanted);
+        cache.prune(era5::CACHE_PREFIX, era5::CACHE_MAX_BYTES);
+        read
     };
-    let backup: std::collections::HashMap<usize, Result<Key, String>> =
-        rest.iter().map(|l| (l.n, era5::key(&rows[l.n], l.hour, elevation.as_deref()))).collect();
-    let (values, reads) =
-        read_keys(&pool, &agent, &stats, backup.values().filter_map(|k| k.as_ref().ok().copied()).collect());
-    eprintln!("lookup: {reads} ERA5 reads done at {:.1}s", started.elapsed().as_secs_f64());
+    eprintln!("lookup: ERA5 values from {era5_blocks} blocks done at {:.1}s", started.elapsed().as_secs_f64());
+    if let Some(e) = values.values().find_map(|v| v.as_ref().err()) {
+        emit(&mut out, serde_json::json!({ "warn": format!("ERA5 failed for some rows: {e}") }));
+    }
 
     for l in &located {
         let id = &rows[l.n].id;
-        let value = match satellite_value(l) {
-            Some(v) => Ok(v),
-            None => match &backup[&l.n] {
-                Ok(k) => values[k].clone(),
-                Err(e) => Err(e.clone()),
-            },
-        };
-        match value {
-            Ok(v) if v.is_finite() => {
-                emit(&mut out, serde_json::json!({ "id": id, "cloudCover": (v as f64 * 10.0).round() / 10.0 }))
-            }
-            Ok(_) => emit(&mut out, serde_json::json!({ "id": id, "error": "no data" })),
+        let era5: Option<Result<f32, String>> = backup.get(&l.n).map(|key| match key {
+            Ok(k) => values[k].clone(),
+            Err(e) => Err(e.clone()),
+        });
+        match answer(satellite_value(l), era5.as_ref()) {
+            Ok((v, source)) => emit(
+                &mut out,
+                serde_json::json!({ "id": id, "cloudCover": (v as f64 * 10.0).round() / 10.0, "source": source }),
+            ),
             Err(e) => emit(&mut out, serde_json::json!({ "id": id, "error": e })),
         }
     }
     emit(
         &mut out,
-        serde_json::json!({ "done": true, "rows": rows.len(), "blocks": blocks, "era5": rest.len(),
-            "requests": stats.requests.load(std::sync::atomic::Ordering::Relaxed),
-            "bytes": stats.bytes.load(std::sync::atomic::Ordering::Relaxed) }),
+        serde_json::json!({ "done": true, "rows": rows.len(), "satelliteBlocks": satellite_blocks,
+            "era5Rows": backup.len(), "era5Blocks": era5_blocks,
+            "requests": stats.requests.load(Ordering::Relaxed),
+            "bytes": stats.bytes.load(Ordering::Relaxed) }),
     );
 }
 
@@ -182,5 +180,13 @@ mod tests {
         assert!(at(0.0, 0.0, f64::NAN).is_err());
         assert!(at(90.5, 0.0, t).is_err());
         assert!(at(0.0, 180.5, t).is_err());
+    }
+
+    #[test]
+    fn every_value_says_where_it_came_from() {
+        assert_eq!(answer(Some(0.0), None), Ok((0.0, "satellite")));
+        assert_eq!(answer(None, Some(&Ok(0.0))), Ok((0.0, "era5")));
+        assert_eq!(answer(None, Some(&Ok(f32::NAN))), Err("no data".into()));
+        assert_eq!(answer(None, Some(&Err("not found".into()))), Err("not found".into()));
     }
 }

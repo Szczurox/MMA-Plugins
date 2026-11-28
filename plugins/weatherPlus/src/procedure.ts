@@ -1,8 +1,11 @@
 // Enrichment: hands a whole chunk of rows to the bundled sidecar, which reads cloud cover
-// from NASA POWER's public satellite store, with Open-Meteo's ERA5 archive as the backup.
+// from NASA POWER's public satellite store, with Google's public copy of ERA5 as the backup.
 //
-// The sidecar prints one JSON object per row: {id, cloudCover}, or {id, error} for a row it could
-// not answer, plus {done, ...} at the end and {warn|fatal: text} for problems worth logging.
+// The sidecar prints one JSON object per row: {id, cloudCover, source}, or {id, error} for a row it
+// could not answer, plus {done, ...} at the end and {warn|fatal: text} for problems worth logging.
+// Both fields are always written together, so a value never keeps another value's source.
+
+import { SOURCES } from "./sources";
 
 const PLUGIN_ID = "weatherPlus";
 const COMMAND = "lookup";
@@ -17,6 +20,7 @@ interface Row {
 interface Reply {
 	id?: number;
 	cloudCover?: number;
+	source?: string;
 	error?: string;
 	done?: boolean;
 	warn?: string;
@@ -67,8 +71,8 @@ export function run(rows: Row[]) {
 			if (reply.warn) mma.log(2, `weatherPlus bulk: ${reply.warn}`);
 			if (typeof reply.id !== "number" || !byId.has(reply.id) || answered.has(reply.id)) continue;
 			answered.add(reply.id);
-			if (typeof reply.cloudCover === "number") {
-				out.push({ id: reply.id, extra: { cloudCover: reply.cloudCover } });
+			if (typeof reply.cloudCover === "number" && SOURCES.some((s) => s.value === reply.source)) {
+				out.push({ id: reply.id, extra: { cloudCover: reply.cloudCover, cloudSource: reply.source } });
 			} else {
 				mma.fail(reply.id);
 			}
