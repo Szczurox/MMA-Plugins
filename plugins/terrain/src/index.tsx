@@ -4,8 +4,9 @@
 // (session.ts).
 
 import { PolygonLayer } from "@deck.gl/layers";
-import type { DeckOverlayHandle, MapHost } from "mma-plugin-types";
+import type { MapHost } from "mma-plugin-types";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { createMapOverlay } from "../../../scaffold/ui/map-overlay";
 import { CHECKED, FIELD, landmarks, parseBlobs, shapes } from "./blobs";
 import type { Holdings, Landmark, Shape } from "./blobs";
 import { createSession } from "./session";
@@ -66,58 +67,34 @@ const subscribe = (listener: () => void) => {
 function setState(next: State) {
 	const redraw = next.blobs !== state.blobs;
 	state = next;
-	if (redraw) overlay.update(next.blobs);
+	if (redraw) {
+		drawn = shapes(next.blobs);
+		overlay.redraw();
+	}
 	for (const listener of listeners) listener();
 }
 
 // --- The map overlay ----------------------------------------------------------------------------
 
-const overlay = (() => {
-	let host: MapHost | null = null;
-	let handle: DeckOverlayHandle | null = null;
-	let data: Shape[] = [];
-	let wanted = false;
+/** The shapes of the stored blobs; the same list until the blobs change. */
+let drawn: Shape[] = [];
 
-	const draw = () => {
-		if (!handle) return;
+const overlay = createMapOverlay({
+	layers() {
 		const alpha = Math.round(settings.opacity.get() * 2.55);
-		handle.setProps({
-			layers: [
-				new PolygonLayer<Shape>({
-					id: `${PLUGIN_ID}-blobs`,
-					data,
-					getPolygon: (s) => s.polygon,
-					getFillColor: (s) => [...COLOURS[s.tier], alpha],
-					stroked: false,
-					filled: true,
-					updateTriggers: { getFillColor: alpha },
-				}),
-			],
-		});
-	};
-	return {
-		update(blobs: State["blobs"]) {
-			data = shapes(blobs);
-			draw();
-		},
-		redraw: draw,
-		show(visible: boolean) {
-			wanted = visible;
-			if (!visible) {
-				handle?.finalize();
-				handle = null;
-				return;
-			}
-			void waitForMapHost().then((found) => {
-				// Without a map, or turned off again meanwhile, there is nothing to draw on.
-				if (!wanted || handle || !found) return;
-				host = found;
-				handle = host.createDeckOverlay();
-				draw();
-			});
-		},
-	};
-})();
+		return [
+			new PolygonLayer<Shape>({
+				id: `${PLUGIN_ID}-blobs`,
+				data: drawn,
+				getPolygon: (s) => s.polygon,
+				getFillColor: (s) => [...COLOURS[s.tier], alpha],
+				stroked: false,
+				filled: true,
+				updateTriggers: { getFillColor: alpha },
+			}),
+		];
+	},
+});
 
 /** Moves the map to a landmark, with some room around small ones. */
 async function goTo(landmark: Landmark) {
@@ -199,17 +176,10 @@ function LandmarkList({ blobs }: { blobs: State["blobs"] }) {
 	// Follow the map while the filter needs it.
 	useEffect(() => {
 		if (!onlyInView) return;
-		let off: (() => void) | undefined;
-		let gone = false;
-		void waitForMapHost().then((map) => {
-			if (gone || !map) return;
+		return MMA.MapHost.each((map) => {
 			setView(map.getBounds());
-			off = map.on("idle", () => setView(map.getBounds()));
+			return map.on("idle", () => setView(map.getBounds()));
 		});
-		return () => {
-			gone = true;
-			off?.();
-		};
 	}, [onlyInView]);
 
 	const list =

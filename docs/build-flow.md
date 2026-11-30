@@ -24,7 +24,9 @@ and writes:
 - `index.js`: the UI bundle, targeting MMA's browser runtime;
 - the procedure bundle, when the manifest names one, from `src/procedure.ts`
   as neutral ES2022 because it runs in QuickJS;
-- `manifest.json`, and `NOTICE.md` when present;
+- `manifest.json`, and `NOTICE.md` and `settings.json` when present (installing overwrites the
+  installed `settings.json`; an MMA marketplace install would not download it, see
+  [Plugin files](mma-behaviour.md#plugin-files));
 - for a plugin declaring a sidecar, `sidecar/<name>.exe` (Windows) or `sidecar/<name>`
   (Linux, macOS) and `version.txt` from the compiled crate, for the platform being built
   (this machine's, or `MMA_PLATFORM`); a warning if it is not built yet.
@@ -146,8 +148,8 @@ opted-out plugin is:
   `--released` (`scripts/sidecar.mjs test|build --released`, `scripts/plugins.mjs test --released`).
 
 Nothing else changes: `just sync`, `just test` and `just dev` still use it, and naming it
-explicitly (`just package <id>`, `just test <id>`) still works. No plugin is opted out at the
-moment. The helper is `scripts/released.mjs` (tested by `scripts/released.test.mjs`).
+explicitly (`just package <id>`, `just test <id>`) still works. No plugin is opted out now. The
+helper is `scripts/released.mjs` (tested by `scripts/released.test.mjs`).
 
 ## Sidecars
 

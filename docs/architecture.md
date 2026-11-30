@@ -21,6 +21,7 @@ MMA-Plugins/
     build/               generated: installable runtime payload
     release/             generated: build/ + README + CHANGES.md + NOTICE.md
   scaffold/              shared build, release and dev scripts, SDK typings
+    ui/map-overlay.ts    a plugin's layers on MMA's map, for interface code
     sidecar/cache.rs     on-disk download cache that sidecars include as a module
   scripts/               repo task scripts driven by the justfile
   templates/             plugin templates used by `just new`
@@ -36,6 +37,28 @@ modules for sidecars (`scaffold/sidecar/`) are the same: a sidecar includes one 
 `#[path = "../../../../scaffold/sidecar/<file>.rs"] mod <file>;` in its `src/main.rs`.
 `build/` and `release/` are generated and ignored by git.
 
+## Drawing on the map
+
+A plugin that draws on MMA's map uses `createMapOverlay` from `scaffold/ui/map-overlay.ts`, as
+Terrain does:
+
+```ts
+import { createMapOverlay } from "../../../scaffold/ui/map-overlay";
+
+const overlay = createMapOverlay({
+  layers: (host) => [new PolygonLayer({ id: "mine", data: shapes /* ... */ })],
+  redrawOnZoom: false, // true when the layers depend on host.getZoom()
+});
+
+overlay.show(true); // and show(false) when the plugin is closed
+overlay.redraw(); // after the data or a setting changed
+```
+
+It keeps the layers on whichever map is current (see [why](mma-behaviour.md#drawing-on-the-map)).
+What to draw, when to read the map and any legend stay in the plugin. `layers` runs on every
+redraw, so hand deck.gl the same data list until the data changes. A test stand-in needs
+`MMA.MapHost.each`; Terrain's `test/wiring.test.mjs` has one.
+
 ## What a plugin contains
 
 | File                   | Role                                                                                          |
@@ -44,6 +67,7 @@ modules for sidecars (`scaffold/sidecar/`) are the same: a sidecar includes one 
 | `src/index.ts[x]`      | UI entry point; calls `MMA.registerPlugin`                                                    |
 | `src/procedure.ts`     | Enrichment logic run in the host's QuickJS guest                                              |
 | `test/*.test.mjs`      | Tests run against the built procedure with a mocked `mma`                                     |
+| `settings.json`        | Optional settings a user may edit, copied into `build/`; the plugin reads it itself           |
 | `sidecar/`             | Optional Rust crate; its binary ships as `sidecar/<name>.exe` (Windows) or `sidecar/<name>`   |
 | `README.md`            | Documentation, added to `release/`                                                            |
 | `CHANGES.md`           | `## <version>` entries, newest first; the entry for the released version is the release notes |

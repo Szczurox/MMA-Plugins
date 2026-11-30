@@ -24,7 +24,7 @@ find a fact there is wrong, update it and say how you checked.
 
 ```text
 plugins/<id>/   one npm package per plugin (manifest.json, src/, test/, sidecar/)
-scaffold/       shared build, release and dev scripts, SDK typings, shared sidecar Rust modules
+scaffold/       shared build, release and dev scripts, SDK typings, shared interface (ui/) and sidecar Rust modules
 templates/      plugin templates for `just new` (basic, procedure, sidecar)
 scripts/        task scripts (plugins, new-plugin, package, release) driven by the justfile
 docs/           documentation (see the table above)

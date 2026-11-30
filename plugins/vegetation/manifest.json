@@ -1,0 +1,10 @@
+{
+  "id": "vegetation",
+  "name": "Vegetation",
+  "description": "Adds the tree cover, canopy height and type of vegetation beside the road to each location",
+  "icon": "M12,2L5,11H9L4,18H11V22H13V18H20L15,11H19L12,2Z",
+  "version": "0.1.0",
+  "main": "index.js",
+  "procedure": "procedure.js",
+  "minAppVersion": "0.13.2"
+}

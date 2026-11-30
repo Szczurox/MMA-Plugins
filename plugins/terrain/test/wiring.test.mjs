@@ -16,6 +16,20 @@ const events = {};
 const writes = [];
 const layers = [];
 let finalized = 0;
+const host = {
+	createDeckOverlay: () => ({
+		setProps: (props) => layers.push(props.layers[0].props),
+		finalize: () => finalized++,
+	}),
+};
+const bindings = new Set();
+/** MMA replaces the map when the user switches between the vector map and the others. */
+const replaceMap = () => {
+	for (const binding of bindings) {
+		binding.detach();
+		binding.detach = binding.attach(host);
+	}
+};
 let plugin;
 let fieldDefs;
 
@@ -55,12 +69,18 @@ globalThis.__mma_require = (name) => {
 globalThis.MMA = {
 	registerPlugin: (p) => (plugin = p),
 	registerPluginFieldDefs: (d) => (fieldDefs = d),
-	waitForMapHost: async () => ({
-		createDeckOverlay: () => ({
-			setProps: (props) => layers.push(props.layers[0].props),
-			finalize: () => finalized++,
-		}),
-	}),
+	waitForMapHost: async () => host,
+	// As in the app: attaches to the current map and to every map that replaces it.
+	MapHost: {
+		each: (attach) => {
+			const binding = { attach, detach: attach(host) };
+			bindings.add(binding);
+			return () => {
+				bindings.delete(binding);
+				binding.detach();
+			};
+		},
+	},
 	on: (event, listener) => {
 		events[event] = listener;
 		return () => delete events[event];
@@ -113,7 +133,14 @@ test("opening a map draws the stored blobs, deleting the carrier rehomes them, c
 	]);
 	assert.equal(layers.at(-1).data.length, 1);
 
+	const draws = layers.length;
+	replaceMap();
+	assert.equal(finalized, 1, "the old map's surface goes");
+	assert.equal(layers.length, draws + 1, "the new map is drawn on");
+	assert.equal(layers.at(-1).data.length, 1);
+
 	close();
-	assert.equal(finalized, 1);
+	assert.equal(finalized, 2);
+	assert.equal(bindings.size, 0);
 	assert.deepEqual(Object.keys(events), []);
 });

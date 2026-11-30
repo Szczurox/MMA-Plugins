@@ -5,7 +5,7 @@ is the goal, the rules and what is deliberately left out; read its §1 before ad
 
 ```text
 manifest.json             id terrain, minAppVersion 0.13.2, sidecar mma-terrain 0.2.0; no procedure
-src/index.tsx             wiring: sidebar, PolygonLayer overlay, MMA calls, store:change
+src/index.tsx             wiring: sidebar, PolygonLayer overlay (scaffold/ui/map-overlay.ts), MMA calls, store:change
 src/session.ts            find, save, heal, clear, against a small Host interface
 src/blobs.ts              pure: stored format, carriers, healing edits, shapes to draw
 test/plugin.test.mjs      blobs.ts and session.ts against a fake map with undo

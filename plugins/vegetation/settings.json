@@ -1,0 +1,29 @@
+{
+	"radiusMetres": 50,
+
+	"water": {
+		"fromPercent": 90
+	},
+
+	"treeCover": {
+		"countsFromHeightMetres": 2
+	},
+
+	"woodlandAndForest": {
+		"woodlandFromTreeCoverPercent": 2,
+		"forestFromTreeCoverPercent": 50,
+		"lowBelowAverageHeightMetres": 4.5,
+		"tallFromAverageHeightMetres": 14
+	},
+
+	"shrubland": {
+		"overTreesAbovePercent": 50,
+		"fromShrubsAndTreesPercent": 10,
+		"fromLowVegetationPercent": 2,
+		"lowVegetationCountsFromHeightMetres": 1
+	},
+
+	"grassland": {
+		"fromGrassPercent": 40
+	}
+}

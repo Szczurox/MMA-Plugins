@@ -58,6 +58,7 @@ Checklist:
 
 - [ ] `just new <name> [template]`. The name is also the plugin's permanent id.
 - [ ] Replace every TODO in `manifest.json`, `README.md`, `AGENTS.md` and the source.
+- [ ] If it draws on the map, use the shared [map overlay](architecture.md#drawing-on-the-map).
 - [ ] Write the first `CHANGES.md` entry.
 - [ ] If it uses outside data, add `data-notice.md` and credit the source in its README.
 - [ ] When it is ready for release, add it to the table in the [main README](../README.md). Also

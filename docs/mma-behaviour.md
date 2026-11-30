@@ -56,8 +56,11 @@ Source: `app/src/lib/sv/providers.ts` (`enrichRuns`), `app/src/lib/data/fieldDef
 - A whole run is **one undo step**.
 - If a value a result was computed from changes while the run is going, the result is not saved.
 - By default a provider runs one copy of its procedure per logical CPU (at most 64). Set
-  `instances: 1` if it must not run beside itself, as for a heavy sidecar.
-- For a `map` procedure, the chunk size is only an upper limit; MMA may cut batches smaller.
+  `instances: 1` if it must not run beside itself, as for a heavy sidecar. There are never more
+  copies than batches, so a `run` procedure with a large chunk size works a small map in **one**
+  copy. Each copy is its own thread.
+- For a `map` procedure, the chunk size is only an upper limit; MMA may cut batches smaller. A
+  `run` procedure gets the declared size.
 - `dedupeBy` supports only `panoId`.
 - Registering a provider id that is already registered does nothing.
 
@@ -109,6 +112,20 @@ Source: `app/src-tauri/src/procedure/quickjs.rs` and `engine.rs`,
 - `mma.sidecar(plugin, command, payload, onLine)` returns all output lines and calls `onLine` as
   each arrives. Calling `mma.sidecar` from inside `onLine` throws.
 
+**Network and queries**
+
+- All copies of one provider run share its requests in flight: the declared `inflight`, 48 if none
+  (at most 1024). A longer list is queued and the next request starts as one finishes, but
+  `mma.fetch` **returns only when the whole list has answered**. Without a declared `retry`, 408,
+  425, 429, 500, 502, 503 and 504 get 3 tries, the wait starting at 2 s and doubling. A request
+  times out after 30 s. Source: `app/src-tauri/src/net/fetch.rs`.
+- In a procedure, an `mma.fetch` reply's `body` is bytes (a `Uint8Array`), and a request may set
+  its own headers, such as `Range`. So binary files can be read in pieces. App: Vegetation
+  enriches this way (the user, 2026-11-30).
+- The interface can call a procedure's `query` export with
+  `commands.procedureQuery(decl, input, runId)` (`scaffold/types/mma.d.ts`, `engine.rs`). Not
+  tried in the app.
+
 **Results**
 
 - Return a list of objects, each with a numeric `id` and the location fields to change, usually
@@ -145,6 +162,21 @@ Terrain's notes.
 - `store:change` identifies locations by id and does not carry their data.
 - A plugin that needs the data of deleted locations must have loaded it beforehand.
 
+## Plugin files
+
+Source: `app/src/plugins/index.ts` (`loadUserPlugin`), `app/src-tauri/src/plugins/user.rs`,
+`app/src-tauri/src/net/proxy.rs`, `app/src/lib/data/provider.ts`. Not tried in the app.
+
+- MMA reads a plugin's script with `fetch(mmaBufUrl(<data folder>/plugins/<id>/<main>))`, the data
+  folder from `cmd.getDataLocation()`, and imports it from a blob. So it cannot load other files by
+  relative path, but both functions are in `MMA`, so it can read them the same way.
+- MMA awaits that import, so a top-level `await` finishes before `activate` runs. Registrations made
+  after an `await` inside `activate` are not taken back when the plugin is deactivated (`scope.ts`).
+- A provider's `procedure.config` object reaches every batch as `cfg.config`, unless a run gives its
+  own.
+- **A marketplace install or update downloads only `manifest.json`, the `main` script and the
+  procedure** (plus a sidecar). Any other file is missing there.
+
 ## Sidecars
 
 Source: `app/src-tauri/src/plugins/sidecar.rs`.
@@ -166,8 +198,29 @@ Source: `app/src-tauri/src/plugins/sidecar.rs`.
   long-running one). All sidecars are killed on map close and app exit. By the code, cancelling an **enrichment** does not kill the sidecar its procedure started (not
   tried in the app). Keep each batch short.
 
+## Drawing on the map
+
+Source: `app/src/lib/map/mapHost.ts`, `googleHost.ts`, `maplibreHost.ts`,
+`app/src/components/editor/map/MapEmbed.tsx`; MMA's own Sun Position and Heatmap plugins. Not
+tried in the app.
+
+- A plugin draws with deck.gl on a surface from the map host's `createDeckOverlay()`. The surface
+  has only `setProps` and `finalize`. We found no higher-level way for a plugin to add a map layer.
+- The vector map and the other map types use different engines. Switching between the two kinds
+  **destroys the map host, which finalizes every surface on it**, and makes a new one. A surface
+  made once, after `waitForMapHost()`, is lost for good.
+- `MMA.MapHost.each(attach)` runs `attach` on the current map and on each one that replaces it, and
+  runs what `attach` returned when its map goes. It returns a function that stops it. Listeners
+  added with `host.on` belong to one host too.
+- Plugins here use [`createMapOverlay`](architecture.md#drawing-on-the-map), which does this.
+- `host.getZoom()` uses Google's scale on both engines: the world is 256 px wide at zoom 0.
+
 ## Interface
 
+- **Menu buttons.** A plugin gets one in the editor only if it registers a `sidebar` or a `modal`;
+  without those, a location panel, a layer or a header item, MMA's marketplace calls it
+  "Enrichment only". Source: `app/src/plugins/PluginPanels.tsx`, `registry.ts`
+  (`isBackgroundPlugin`), `app/src/components/dialogs/PluginMarketplace.tsx`.
 - **Tall sidebars get squashed.** `.plugin-sidebar__body` is a flex column, so sections shrink and
   cut off their content. Give its children `flex-shrink: 0`, as in
   [`terrain.css`](../plugins/terrain/src/terrain.css). Source:
@@ -188,4 +241,6 @@ Check these in MMA when you get the chance, then update their section:
 - values being cleared when an input changes;
 - what happens to a running sidecar when an enrichment is cancelled;
 - the sidebar fix;
+- plugin layers staying after a switch between the vector map and another map type;
+- a plugin reading its own `settings.json` (Vegetation shows a warning when it cannot);
 - Terrain's open checks, listed in [its plan](../plugins/terrain/PLAN.md), section 7.

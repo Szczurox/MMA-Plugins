@@ -3,6 +3,10 @@
 Newest first. Each released version needs a `## <version>` entry; its text becomes the
 GitHub release notes.
 
+## 0.2.1
+
+- Fixed the colours disappearing, and the in-view landmark list no longer updating, after switching between the vector map and another map type.
+
 ## 0.2.0
 
 - Colours the landforms that stick out around your locations on the map, such as mountains, ridges and hills.

@@ -7,7 +7,7 @@
 //
 // Everything a plugin needs at runtime lands in <plugin>/build/, which is the folder to install or
 // zip: the bundled UI (index.js), the enrichment procedure when the manifest names one, a copy of
-// manifest.json, NOTICE.md when the plugin has one, and for a plugin that declares a sidecar the
+// manifest.json, NOTICE.md and settings.json when the plugin has them, and for a plugin that declares a sidecar the
 // built helper (sidecar/<name>.exe on Windows, sidecar/<name> elsewhere, plus version.txt) when it
 // has been compiled for the platform being built (this machine's, or MMA_PLATFORM).
 //
@@ -26,7 +26,7 @@ const pluginsDir = resolve(dirname(fileURLToPath(import.meta.url)), "..", "plugi
 const mmaExternals = createRequire(import.meta.url)("./mma-externals.js");
 
 /** Files copied from the plugin folder into build/ unchanged. */
-const STATIC_FILES = ["manifest.json", "NOTICE.md"];
+const STATIC_FILES = ["manifest.json", "NOTICE.md", "settings.json"];
 
 export function resolveEsbuild(pluginDir) {
 	return createRequire(join(pluginDir, "package.json"))("esbuild");
