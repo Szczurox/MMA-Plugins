@@ -99,7 +99,7 @@ impl Nearby {
 }
 
 /// Distance in metres, flat-earth, good to a few percent at these ranges.
-fn metres(a: (f64, f64), b: (f64, f64)) -> f64 {
+pub fn metres(a: (f64, f64), b: (f64, f64)) -> f64 {
     let east = wrap_lon(b.1 - a.1) * a.0.to_radians().cos();
     (b.0 - a.0).hypot(east) * METRES_PER_DEGREE
 }

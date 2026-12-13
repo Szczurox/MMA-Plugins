@@ -7,7 +7,7 @@
 //
 // It uses the app's global `MMA` and imports only types, so it adds nothing to a bundle.
 
-import type { Layer } from "@deck.gl/core";
+import type { Layer, PickingInfo } from "@deck.gl/core";
 
 /** The main editor map, as `MMA.MapHost` hands it out. */
 export type OverlayHost = Parameters<Parameters<typeof MMA.MapHost.each>[0]>[0];
@@ -17,6 +17,10 @@ export interface MapOverlayOptions {
 	layers(host: OverlayHost): Layer[];
 	/** Also redraw while the map is zooming, for layers that depend on the zoom. */
 	redrawOnZoom?: boolean;
+	/** A click on the map. `info.object` is what a `pickable` layer has under the pointer, if any. */
+	onClick?: (info: PickingInfo) => void;
+	/** Show a pointer over what a `pickable` layer has under the pointer, so it looks clickable. */
+	pointerOnObjects?: boolean;
 }
 
 export interface MapOverlay {
@@ -26,13 +30,20 @@ export interface MapOverlay {
 	redraw(): void;
 }
 
-export function createMapOverlay({ layers, redrawOnZoom }: MapOverlayOptions): MapOverlay {
+export function createMapOverlay({ layers, redrawOnZoom, onClick, pointerOnObjects }: MapOverlayOptions): MapOverlay {
 	let stop: (() => void) | null = null;
 	let draw: (() => void) | null = null;
 
 	const attach = (host: OverlayHost) => {
 		const surface = host.createDeckOverlay();
-		const paint = () => surface.setProps({ layers: layers(host) });
+		const getCursor = ({ isDragging, isHovering }: { isDragging: boolean; isHovering: boolean }) =>
+			isHovering ? "pointer" : isDragging ? "grabbing" : "grab";
+		const paint = () =>
+			surface.setProps({
+				layers: layers(host),
+				...(onClick && { onClick }),
+				...(pointerOnObjects && { getCursor }),
+			});
 		draw = paint;
 		const offZoom = redrawOnZoom ? host.on("zoom", paint) : undefined;
 		paint();

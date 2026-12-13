@@ -18,9 +18,9 @@ ask: is it over-engineering, and does it serve this goal?
 **Phase 1 is built**: find the blobs around the map's locations, store them in the map, draw them,
 heal after deletions. It has been run in MMA; what is still unchecked there is listed in §7.
 
-**Later, in this order:** (2) which locations see which blob, each location holding the ids it
-sees (`sidecar/src/polar.rs` has the tested ray casting; nothing calls it yet); (3) Pointer aims
-at them. A blob's id already says where its highest point is.
+**Phase 2 is built (0.3.0)**: which locations see which blob, each location holding the ids it
+sees with a percent (§8); click a blob, or choose a landmark, to select those locations in MMA.
+**Later:** (3) Pointer aims at them (§8). A blob's id already says where its highest point is.
 
 Dropped on purpose (earlier plans, kept in git history up to this rewrite): landform types, one
 description per pano, a per-pano score, OSM names, valleys, water.
@@ -57,7 +57,11 @@ score  = (height − median) / max(60 m, 1.15 × (summit − median))
 - Outlines are interpolated contours, thinned to 130 m; holes under 0.4 km² are filled.
 - **A blob depends on the elevation data only**, never on which locations asked, so a new run
   gives the same shapes. Each 1° tile is analysed on its own, so a landform crossing a degree
-  line is two blobs that meet there.
+  line is two blobs that meet there. The interface joins them (`seamGroups` in `blobs.ts`:
+  outlines with an edge on the same degree line over the same stretch): a click highlights and
+  selects both halves, taking the best percent. The halves stay separate in storage, ids and
+  the sight lines; a thin seam is still drawn. Padded analysis in the sidecar was left out as
+  costly (neighbour tiles can differ in pixel spacing, and large landforms exceed any margin).
 - Id: `t1_` + 8-character geohash of its highest cell. Changing the rules changes shapes and may
   change ids; then bump `t1`.
 
@@ -151,5 +155,88 @@ search; the landmark view filter and click to zoom; one Undo for a whole search;
 (and undo twice).
 
 **Known weaknesses:** tall building clusters can show (Manhattan). Forest edges may add height.
-The reach rule ignores whether anything can actually be seen (phase 2). In big mountain regions
+The reach rule ignores whether anything can actually be seen (§8 does that, per location). In big mountain regions
 the highest crests still make many ragged shapes (about 5 % of the area in the Alps view).
+
+## 8. Which locations see which blob (2026-12-13)
+
+The user's goal: from a blob, the locations that probably see it (a pano of a landmark), chosen
+by how sure they are (default 85%). Then Pointer should aim at the chosen blob.
+
+**How (`sidecar/src/sight.rs`, `polar.rs`, `src/sight.ts`).**
+
+- *Points of a blob:* its summit (the highest cell, from its id) and up to twelve points on a
+  7 x 7 grid over its highest colour (purple, else red, orange, yellow), or the outline's corners
+  for a sliver. **The percent for the blob is the best of its points**: seeing any part is seeing
+  it (the user's correction; the first version averaged the points and dropped features whose
+  summit alone showed). Computed in the interface from the stored shapes, so it also works on
+  blobs found earlier.
+- *Candidates:* a blob is looked at from a location when its summit is within the same reach as
+  in §3 (`reach`: 100 m per metre of height, 8 km to the search distance).
+- *Line of sight (`polar::certainty`, 0 to 1):* from the camera (lowest pixel within 90 m, plus
+  2.5 m) to a point. Samples every 45 m to 5 km, then 1.2 % of the distance, on the 90 m or the
+  270 m level; curvature and refraction as in the old horizon code. Nothing within 300 m counts
+  (a surface model is canopy and roofs there) and the last 200 m before the point are skipped
+  (its own slope). The lowest height of the line above the ground on the way is the clearance: 1
+  from 0 m up, 0 from 8 m below the ground, a straight slope between. So the odds are graded, not
+  yes or no.
+- *Work:* locations are grouped by 1 degree tile; each group loads the tiles its candidates can
+  reach and runs in parallel (rayon). Lines to hidden points stop at the first block.
+- *Trees and buildings (`openness`):* the Vegetation values on the location take off a share:
+  tree cover and built-up land x 0.9, each only where it is tall enough to be in the way:
+  an obstacle of height h about 20 m from the camera hides what stands lower than
+  atan((h - 2.5) / 20) degrees above the camera's horizontal (buildings taken as 8 m, trees of
+  unknown height as 15 m), softly over 2 degrees either way. The sidecar says how high each
+  blob's best point stands (`[target, percent, tenths of a degree]`), so a peak beside the road
+  is seen over 6 m trees, and a hill a degree up is hidden by 3 m heath. First a flat height
+  ramp was used (2 m none, 6 m full; then 1 and 3; then 2 and 4); the user's reports
+  (2026-12-13) were that it gave 95% to dense 2 to 3 m heath on Flinders Island that hides the
+  mountains, then under 75% to an open slope right beside the peak. The height map is in whole
+  metres and cannot tell 2 from 3 m, so what is left is rough; the slider covers it. At 100% the
+  user found it right (cloud explained most of the "cannot see it" panoramas). Without them
+  nothing is taken off, and the sidebar says so. The user allowed storing more in Vegetation: it
+  gained `builtUpCover` (0.2.0). No OSM buildings: the extra cost was not worth it first.
+  **By direction (2026-12-13):** the user pointed out that what blocks the view is nearly always
+  trees right up the road, and that cover averaged over a wide circle misses a tree line in open
+  country. Vegetation now traces sight lines over the canopy heights toward 8 compass directions
+  out to 250 m and stores them in one text field, `treeRays` (eight groups of nine percents, the
+  view lost at nine angles above the horizontal, with crowns starting above the eye and letting
+  some through; see its README and AGENTS). The sidecar's answer carries the bearing of the best point
+  (`[target, percent, tenths, bearing]`); `openness` blends the two nearest directions
+  (`blockedToward`) in place of cover x height. Without the field (an older enrichment, or no
+  Vegetation) the cover model stays. A camera on open land (`onOpenLand`) takes the middle pixel
+  of the 3x3 around it as its ground, one in forest or of unknown cover the lowest; the ids of the
+  open ones go to the sidecar as `open`. The constants are first guesses, not tuned against
+  panoramas.
+- *Stored:* `extra.terrainSees` = `[{ "<id without t1_>": percent, ... }]`, up to 8 entries, at
+  least 40%, likeliest first. Written in one edit (one Undo), only where changed. An array of one
+  object is the shape the blobs use, which MMA keeps as it is; an array of plain strings might be
+  interned (MMA's typings say so for some fields), so it was avoided. A rerun replaces the links
+  of the locations it covers; ids of blobs that no longer exist are ignored.
+
+**Checked (2026-12-13, outside MMA, hand run on real GLO-90 near Uluru).** Uluru's summit alone
+(one point) from 8 bearings and 1 to 32 km: 100% from the south at any distance, 100% from the
+other sides from 5 to 8 km out and beyond, in between values such as 25, 53, 63, 80 and 85 east
+and south-east, and 0 within 5 km on most sides (the rock's own flank) and to the north-east out
+to 32 km, which may be sand dunes and scrub in the data or an error; not checked. Timing:
+50,000 locations against 60 invented blobs of 13 points (about 6 blobs within reach of each),
+9.2 s on 12 logical processors, tiles on disk already. A 254,898-location map would then take about a minute where blobs are as sparse as
+that; dense mountain regions have many more candidates. **Not compared with any panorama.**
+
+**Not done / open.**
+
+- The selection and the click on the map have not been tried in the app (the typings were the
+  source); the click may also reach MMA's own map click.
+- Heights of the locations' own ground come from the same surface model; a location on a road
+  through tall forest has its ground read from the lowest of nine pixels only.
+- Trees only count within 50 m; a village outside that, or a hill of trees farther away, is not
+  seen. Roads are not looked at, so a road through forest has a clear view along it that the
+  percent ignores.
+
+**Pointer (not built).** Wanted by the user: with Terrain chosen in Pointer, a location whose
+`terrainSees` holds the chosen blob (any percent above 0) points at it; a location that cannot
+see it, or has none chosen, points at another blob it sees with a high enough percent (the ones
+selected in Terrain's menu), else Pointer's button is hidden. What it needs from Terrain: which
+blobs are chosen and the percent limit, shared in a way not decided yet (map storage does not
+survive export; the plugins could share it through MMA's plugin storage), and the blob's summit
+(from its id). The data to aim at is already on every location.

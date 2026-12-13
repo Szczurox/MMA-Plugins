@@ -1,5 +1,12 @@
 {
-	"radiusMetres": 50,
+	"nearby": {
+		"treesWithinMetres": 20,
+		"landCoverWithinMetres": 30
+	},
+
+	"obstacles": {
+		"lookOutMetres": 250
+	},
 
 	"water": {
 		"fromPercent": 90

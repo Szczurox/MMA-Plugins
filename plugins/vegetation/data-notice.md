@@ -10,7 +10,8 @@ Licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
 Source: https://registry.opendata.aws/dataforgood-fb-forestsv2/
 
 Modified: the plugin turns the heights around a location into the share under vegetation at least
-2 m tall, and the average height of that vegetation.
+2 m tall, the average height of that vegetation, and how much of the view toward each of eight
+compass directions it takes away.
 
 ### ESA WorldCover 10 m 2021 v200
 

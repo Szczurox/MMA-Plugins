@@ -1,34 +1,83 @@
 # Vegetation
 
-A data enricher about the roadside: `treeCover` (whole percent), `canopyHeight` (m, one decimal)
-and `vegetationType` (enum) for the 50 m around a location. Per location only: no sidebar and no
-overlay; its limits are in `settings.json`. An overlay of squares was built and dropped at the
-user's request, who judges results panorama by panorama. Released like the other plugins
-(`CHANGES.md` needs an entry for each new version).
+A data enricher about the roadside: `treeCover` (whole percent), `canopyHeight` (m, one decimal),
+`builtUpCover` (whole percent), `vegetationType` (enum) and one text field `treeRays` (for other
+plugins only, so one field and not sixteen: the user found too many in the enrichment tab) for the
+ground close to a location. **Close to the road is the point** (user, 2026-12):
+what blocks a view is nearly always trees right up the road, and a belt of trees along a road in
+empty country must not read as grass because the cover over a wider circle is low. So the tree
+height map is counted within `nearby.treesWithinMetres` (20 m) and the land cover within
+`nearby.landCoverWithinMetres` (30 m, only a few 10 m pixels). These are first values, not tuned
+against panoramas; `woodlandFromTreeCoverPercent` (2) was tuned at 50 m and may want a second look.
+
+- `treeRays` is eight groups of nine percents, north first, clockwise (`RAYS_FIELD`, `RAY_ANGLES` in
+  `src/types.ts`): per direction, 9 sight lines (5 degrees apart, 20 either side) are traced from the
+  camera (eye 2.5 m) out to `obstacles.lookOutMetres` (250 m) over the canopy heights, and for each
+  of the angles 0.5, 1, 2, 3, 5, 8, 13, 20, 35 degrees above the horizontal the share of the view
+  lost is averaged over the lines. **A tree is not a wall (user, 2026-12-13, after a pano of tall
+  eucalypts with the range showing under and between them):** the height map has tops only, so a
+  crown is taken to start at 70% of the tree's height (`CROWN`; 0.4, 0.6, 0.7 and 0.75 tried) and
+  the line is inside it only between there and the top; every metre inside takes away 15% of what
+  is left (`OPACITY`, 0.12 to 0.25 tried). The blocking in those forest panos came from trees within
+  40 m of the camera (tracing 40 m or 250 m gave the same), so the crown start is what mattered.
+  On the 23 Stirling Range benchmark panos, with 0.7: group A (labelled clearly visible) 100, 78,
+  100, 78, 78, 88; B 41, 27, 51; C 95, 79; but the open-land ones labelled not visible stay high
+  (E 11, 76, 98, 21; F 71, 63): the height map does not separate those. A crown start of 70% is
+  an eucalypt woodland value and is optimistic for dense forest; check where you know it. It is what the Terrain plugin uses to
+  judge what the line toward a feature passes over (PLAN.md §8 there). `ANGLES` in the helper
+  (`count.rs`) and `RAY_ANGLES` in `procedure.ts` and Terrain's `sight.ts` are the same list.
+- `builtUpCover` is the share of all WorldCover pixels of class 50, rounded down; it needs no height
+  map, and is absent only where there is no WorldCover tile.
+- Terrain reads `treeCover`, `canopyHeight`, `builtUpCover` and `treeRays` by those names and that
+  format: do not change them without changing `plugins/terrain/src/index.tsx` and `parseRays` in
+  `plugins/terrain/src/sight.ts`.
+
+Per location only: no sidebar and no overlay; its limits are in `settings.json`. An overlay of
+squares was built and dropped at the user's request, who judges results panorama by panorama.
+Released like the other plugins (`CHANGES.md` needs an entry for each new version).
+
+**A Rust helper reads the maps, TypeScript decides** (0.2.0). Justification (see
+`.claude/rules/implementation.md`): binary files read with range requests, measured. The earlier pure
+procedure ran at about 20 locations a second on a whole map: MMA hands each copy a batch of 24
+rows in map order, so a map not sorted by place shares nothing between batches, each location costs
+about 3.4 requests (92 KB, of which 36 KB is a tile header), and each batch waits twice for its
+slowest request. The helper sorts a whole batch by place, fetches everything at once (128
+connections), caches headers and blocks on disk (`--data-dir`) for later batches and runs, and
+counts on every core. The helper only counts; **the rules (types.ts, rules.ts, settings.json) stay in
+TypeScript**, so the user's tuning is a settings edit, not a rebuild.
 
 ```text
-manifest.json             id vegetation, minAppVersion 0.13.2, procedure procedure.js
-package.json              scripts using ../../scaffold; dependency fflate
-src/index.ts              reads settings.json; the three fields and their provider
+manifest.json             id vegetation, minAppVersion 0.13.2, procedure procedure.js, sidecar mma-vegetation 0.1.0
+package.json              scripts using ../../scaffold
+src/index.ts              reads settings.json; the fields and their provider (one helper process, batches of 2000)
 settings.json             every number that decides the values and types; ships with the plugin
 src/rules.ts              pure: the settings' type, built-in values and checking
-src/types.ts              pure: the types and how one is chosen (classes + tree cover + height)
-src/raster.ts             pure: what both maps share: TIFF header, circle spans, pieces of blocks
-src/worldcover.ts         pure: ESA WorldCover's grid and tile names
-src/canopy.ts             pure: the canopy height map's grid and tile names
-src/procedure.ts          run(rows, cfg): range requests, block decoding and cache, counting
-test/procedure.test.mjs   mocked `mma` serving made-up tiles of both layouts
+src/types.ts              pure: the types and how one is chosen (classes + tree cover + height); DIRECTIONS
+src/procedure.ts          run(rows, cfg): sends the rows and radii to the helper, turns its counts into values
+test/procedure.test.mjs   mocked `mma.sidecar` answering with made-up counts
 test/provider.test.mjs    what the built index.js registers, and how it takes settings.json
+sidecar/                  Rust crate mma-vegetation (unit tests next to the code, offline, made-up tiles)
+  src/main.rs             CLI: run --input <file> --data-dir <dir>; includes scaffold/sidecar/cache.rs
+  src/run.rs              sorts by place, works groups of 400: headers, blocks, counts, JSON lines
+  src/fetch.rs            range requests (retries, timeouts), disk cache, 128 connections
+  src/grid.rs             both maps' grids: circles, blocks, tile addresses
+  src/tiff.rs             tile header (block offsets and sizes); any other layout is refused
+  src/count.rs            classes, canopy pixels, the top height by compass direction
 data-notice.md            data credits for the release's generated NOTICE.md
 ```
+
+Helper protocol: input `{"rows": [[id, lat, lng]], "land", "trees", "treeHeight", "lowHeight",
+"reach"}`; output lines `{"r": [[id, [[class, pixels]...], [pixels, low, trees, metres, blocked0, tenths0 .. blocked7, tenths7] | null]]}`
+and `{"f": [ids]}`. A canopy of `null` means part of the circle is in a tile that does not exist.
 
 ## Data
 
 Both are public buckets (CC BY 4.0; for the heights, by their AWS registry entry). Each is a grid
 of classic little-endian TIFF files with one byte per pixel in deflate blocks without a predictor,
 with the full-resolution block lists ending before byte 36000 (`HEADER_BYTES` is 36 KB).
-`parseHeader` refuses any other layout.
-Only range requests are made, and an answer other than 206 counts as failed. A missing tile is 404.
+`parse_header` (sidecar/src/tiff.rs) refuses any other layout.
+Only range requests are made, and an answer other than 206 counts as failed. A missing tile is 404
+(remembered for 30 days as a marker in the cache).
 
 | | Canopy height (CHMv2) | ESA WorldCover 2021 v200 |
 | --- | --- | --- |
@@ -50,8 +99,8 @@ Only range requests are made, and an answer other than 206 counts as failed. A m
 
 ## Rules
 
-- A procedure, not a sidecar: MMA gives `run` binary replies, and inflating a block is the only
-  heavy step. The price is that there is no disk cache.
+- Values change meaning with the distances (and the old ones are not marked): after changing
+  `nearby` the README and the field labels (index.ts) say so, and locations need enriching again.
 - **Every limit is in `settings.json`**, which the user asked for: one JSON file, shipped with the
   plugin. It is laid out for a person (the user found a flat list of code names hard to
   understand): sections in the order the labels are decided, percentages as 0 to 100, in names
@@ -125,23 +174,17 @@ Only range requests are made, and an answer other than 206 counts as failed. A m
 - A missing canopy tile means unknown, never 0: no `treeCover` or `canopyHeight`, and no type
   where it would need them. A sparse block inside a tile is read as height 0. What cannot be told is left out.
 - A missing WorldCover tile (open sea) has no classes, so no type.
-- A failed download fails the locations that need it and is not remembered.
-- Within a batch, locations are worked in geographic order. Up to 16 MB of blocks stay in memory
-  per procedure instance (`BYTES_KEPT`).
-- **Everything kept must stay bounded:** MMA 0.13.2 ends a QuickJS runtime that passes 512 MB
-  (`MEMORY_LIMIT` in `procedure/quickjs.rs`), and an instance lives for the whole run. Each keeps
-  the `HEADERS_KEPT` (512) most recently used tile headers, block lists as `Uint32Array`: up to
-  32 KB for a canopy tile (4096 blocks), so about 16 MB at most. A dropped header is downloaded
-  again when needed. How often that happens on a large spread-out map was not measured.
-- **A block is unpacked only up to the last pixel its batch reads** (fflate `Unzlib`, fed
-  `UNPACK_STEP` bytes at a time). A part-unpacked block keeps its compressed bytes, counted in the
-  16 MB; a later batch that reads farther unpacks it from the start again, without a download.
-  Whole blocks are downloaded: fetching only the start of each was tried and the user chose not to
-  have it (see "Speed").
-- **Speed settings** (see "Speed"): batches of 24, no `instances` (so MMA runs one copy per
-  logical processor), and all of a batch's blocks in one `mma.fetch` list (`BLOCKS_AT_ONCE` 192).
-  Keep all three: a large batch makes a small map run as one copy, and short lists leave most of
-  the 48 requests MMA allows idle.
+- A failed download fails the locations that need it and is not remembered (nor cached).
+- **The helper's memory and disk:** a group of 400 locations holds its blocks packed in memory
+  (a few tens of MB); a block is unpacked only as far as the last pixel a location reads, per
+  location. The disk cache holds headers (`hdr_*`) and blocks (`blk_*`) in `<data-dir>/vegetation-cache`,
+  blocks pruned to 2 GB after a run. A cached block is checked by its length; a cached header is
+  parsed again, and dropped if it no longer is a valid header.
+- **Speed settings:** `instances: 1` and batches of 2000 (index.ts). One helper process uses every
+  core and 128 connections; several would download the same blocks at once and fight for the
+  connection. Do not go back to small batches: the sorting by place needs many rows at once.
+- **Cancelling:** `docs/mma-behaviour.md` says cancelling an enrichment may not kill the sidecar
+  (not tried). A batch of 2000 is a minute at most at the speeds measured.
 - The provider requires `lat` and `lng`, so MMA clears its values when a location moves.
 - Changing the radius, height or thresholds changes what the fields mean: change the labels and
   README too. Saved values keep the old meaning until enriched again.
@@ -172,8 +215,29 @@ and tree cover:
 
 ## Speed
 
-The user saw about 5 locations a second in MMA with batches of 1000, 4 instances and 4 blocks a
-list, and wants 50 or as near as possible without rate limits.
+**Now (0.2.0, the Rust helper).** The user saw about 20 locations a second in MMA on a whole map
+with the pure procedure and wanted about 100. Measured on 2026-12 (outside MMA, `curl` and the
+helper, against the real buckets) on random points over southern Australia, the worst case
+because nothing is shared:
+
+- The old procedure: 3.4 requests and 92 KB a location (headers 36 KB: 114 headers for 120
+  locations; WorldCover blocks 46 KB; canopy blocks 11 KB), and only 2.6 s of 228 s was not
+  waiting for the network (Node): the limit is requests and their latency, not unpacking.
+- The helper, 120 points: 3.3 s cold (36 a second), 0.17 s from the cache. 600 points: 17.5 s
+  cold (34 a second, 45.5 MB, 1511 requests), the same twice. Headers took 5 s per 360 and blocks
+  4.7 s per 850. One first run took 54 s (a cold start of the new executable; not repeated), and
+  one run had a request stall for 111 s before the timeout was shortened to 12 s.
+- Sharing is what a real map has: locations along a road share blocks (a canopy block is about
+  600 m across, a WorldCover one 9 km), headers are per 39 km tile, and a second run needs no
+  download. The 100 a second goal is met when blocks are shared or cached; a random spread is
+  bounded by the connection (about 2.6 MB/s here).
+- The 30 locations compared: the helper and the old procedure agreed on every value (type, tree
+  cover, height, built-up) at 50 m.
+- Not measured: MMA's own batch handling of the helper, or the user's map.
+
+**History (pure procedure, 2026-11-30).** The user saw about 5 locations a second in MMA with
+batches of 1000, 4 instances and 4 blocks a list, and wants 50 or as near as possible without rate
+limits.
 
 How MMA 0.13.2 runs it (read in `procedure/engine.rs` and `net/fetch.rs`, see
 `docs/mma-behaviour.md`): `run` batches are exactly the declared size, there are at most as many

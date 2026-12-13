@@ -197,8 +197,6 @@ pub struct Mosaic {
 }
 
 impl Mosaic {
-    // Line of sight (polar.rs) samples through this; so far only its tests build one.
-    #[allow(dead_code)]
     pub fn new(tiles: impl IntoIterator<Item = Arc<Tile>>) -> Mosaic {
         Mosaic {
             tiles: tiles

@@ -11,8 +11,5 @@
   "devDependencies": {
     "esbuild": "^0.25.0",
     "mma-plugin-types": "file:../../scaffold/types"
-  },
-  "dependencies": {
-    "fflate": "^0.8.3"
   }
 }

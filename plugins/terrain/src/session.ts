@@ -3,13 +3,17 @@
 
 import { assign, changeRows, healRows, markRows, parseBlobs, storedBytes, uniqueBlobs } from "./blobs";
 import type { Holdings, Places, Row, TerrainBlob } from "./blobs";
+import { linkRows, linksFor, NO_SIGHTINGS, onOpenLand, placesForSidecar, targetsOf } from "./sight";
+import type { Cover, Links, Sightings } from "./sight";
 
-/** One line from the sidecar's `blobs` command. */
+/** One line from the sidecar's `blobs` or `sight` command. */
 export interface Line {
 	blob?: unknown;
+	/** `sight`: for each location answered, its features as [index, percent, tenths of a degree up, bearing]. */
+	r?: [number, [number, number, number, number?][]][];
 	progress?: [number, number];
 	warn?: string;
-	done?: { tiles: number; failed: number; blobs: number };
+	done?: { tiles?: number; failed: number; blobs?: number; places?: number };
 }
 
 /** How many of the map's locations a search has covered. */
@@ -33,10 +37,21 @@ export interface Host {
 		onLine: (line: Line) => void,
 		signal: AbortSignal,
 	): Promise<unknown>;
+	/** The locations (all or the selected) with what the Vegetation plugin knows around each. */
+	readCovers(selectedOnly: boolean): Promise<{ places: Places; covers: Cover[] }>;
+	/** Every location that stores features it sees. */
+	readSightings(): Promise<Sightings>;
+	findSight(
+		input: { places: [number, number, number][]; targets: { h: number; s: [number, number][] }[]; maxKm: number; open: number[] },
+		onLine: (line: Line) => void,
+		signal: AbortSignal,
+	): Promise<unknown>;
 	warn(message: string): void;
 }
 
 export interface State {
+	/** Locations and the features they see. */
+	sightings: Sightings;
 	blobs: TerrainBlob[];
 	carriers: number;
 	bytes: number;
@@ -63,6 +78,7 @@ export function thin(places: Places): [number, number][] {
 export function createSession(host: Host, onState: (state: State) => void) {
 	let held: Holdings = new Map();
 	let state: State = {
+		sightings: NO_SIGHTINGS,
 		blobs: [],
 		carriers: 0,
 		bytes: 0,
@@ -88,11 +104,11 @@ export function createSession(host: Host, onState: (state: State) => void) {
 		checked: (await host.readChecked()).length,
 		total: await host.countPlaces(),
 	});
-	const adopt = (next: Holdings, coverage: Coverage) => {
+	const adopt = (next: Holdings, coverage: Coverage, sightings: Sightings) => {
 		held = next;
-		publish({ blobs: uniqueBlobs(held), carriers: held.size, bytes: storedBytes(held), coverage });
+		publish({ blobs: uniqueBlobs(held), carriers: held.size, bytes: storedBytes(held), coverage, sightings });
 	};
-	const refresh = async () => adopt(await host.readHoldings(), await readCoverage());
+	const refresh = async () => adopt(await host.readHoldings(), await readCoverage(), await host.readSightings());
 	const enqueue = (task: () => Promise<void>) => {
 		const result = queue.then(() => (closed ? undefined : task()));
 		queue = result.catch((e) => {
@@ -123,8 +139,9 @@ export function createSession(host: Host, onState: (state: State) => void) {
 				}
 			}
 			const coverage = await readCoverage();
+			const sightings = await host.readSightings();
 			// A deletion during the read must still find its carrier in `held`.
-			if (removals === before) adopt(current, coverage);
+			if (removals === before) adopt(current, coverage, sightings);
 		});
 
 	return {
@@ -216,10 +233,106 @@ export function createSession(host: Host, onState: (state: State) => void) {
 				publish({ busy: false, progress: null });
 			}
 		},
-		/** Removes every stored blob and checked mark from the map, as one undoable edit. */
+		/**
+		 * Works out which locations see which of the stored features, for every location or only the
+		 * selected ones, and stores the likeliest on each. Needs the features found first.
+		 */
+		async sight(maxKm: number, selectedOnly = false) {
+			if (state.busy) return;
+			const blobs = state.blobs;
+			if (!blobs.length) {
+				publish({ message: "Find features first." });
+				return;
+			}
+			const controller = new AbortController();
+			abort = controller;
+			publish({ busy: true, progress: null, message: "Reading locations…" });
+			try {
+				const { places, covers } = await host.readCovers(selectedOnly);
+				if (!places.ids.length) {
+					publish({ message: selectedOnly ? "No locations are selected." : "The map has no locations." });
+					return;
+				}
+				const answers = new Map<number, [number, number, number, number?][]>();
+				let done: Line["done"];
+				let warning = "";
+				publish({ message: "Tracing sight lines…" });
+				await host.findSight(
+					{
+						places: placesForSidecar(places),
+						targets: targetsOf(blobs),
+						maxKm,
+						// Locations with no forest around: the data's middle pixel is their ground.
+						open: places.ids.filter((_, i) => onOpenLand(covers[i])),
+					},
+					(line) => {
+						for (const [id, seen] of line.r ?? []) answers.set(id, seen);
+						if (line.progress) publish({ progress: line.progress });
+						if (line.warn) {
+							warning = line.warn;
+							host.warn(line.warn);
+						}
+						if (line.done) done = line.done;
+					},
+					controller.signal,
+				);
+				if (controller.signal.aborted || closed) {
+					publish({ message: "Cancelled. Nothing was changed." });
+					return;
+				}
+				if (!done) throw new Error("The helper stopped early. Nothing was changed.");
+				const failed = done.failed;
+				await enqueue(async () => {
+					const present = new Set((await host.readPlaces()).ids);
+					const next = new Map<number, Links | null>();
+					let covered = 0;
+					let traced = 0;
+					for (let i = 0; i < places.ids.length; i++) {
+						const answer = answers.get(places.ids[i]);
+						if (!answer || !present.has(places.ids[i])) continue;
+						const cover = covers[i];
+						if (cover.treeCover !== null || cover.builtUp !== null) covered++;
+						if (cover.rays) traced++;
+						next.set(places.ids[i], linksFor(answer, blobs, cover));
+					}
+					const stored = await host.readSightings();
+					const current = new Map(stored.ids.map((id, i) => [id, stored.links[i]]));
+					const rows = linkRows(next, current);
+					if (closed) return;
+					if (rows.length) await host.write(rows);
+					await refresh();
+					const seeing = [...next.values()].filter(Boolean).length;
+					publish({
+						message:
+							(failed ? `${failed} locations could not be checked (${warning}); run it again. ` : "") +
+							`${seeing.toLocaleString()} of ${next.size.toLocaleString()} locations see a feature. ` +
+							(covered
+								? `Vegetation data was used on ${covered.toLocaleString()}` +
+									(traced
+										? `, trees along the sight lines on ${traced.toLocaleString()}.`
+										: ', but none has the trees-by-direction field: enrich with "Trees in the way of the view" ticked.')
+								: "No Vegetation data on these locations, so trees and buildings are not counted."),
+					});
+				});
+			} catch (e) {
+				host.warn(String(e));
+				publish({ message: controller.signal.aborted ? "Cancelled. Nothing was changed." : String(e) });
+			} finally {
+				publish({ busy: false, progress: null });
+			}
+		},
+		/** Removes every stored blob, sight line and checked mark from the map, as one undoable edit. */
 		clear: () =>
 			enqueue(async () => {
+				const sights = await host.readSightings();
 				const rows = markRows(changeRows(await host.readHoldings(), new Map()), await host.readChecked(), null);
+				const byId = new Map(rows.map((r) => [r.put.id, r]));
+				for (const id of sights.ids) {
+					const edit = byId.get(id);
+					if (edit) edit.put.extra.terrainSees = null;
+					else byId.set(id, { put: { id, extra: { terrainSees: null } } });
+				}
+				rows.splice(0, rows.length, ...byId.values());
 				if (rows.length) await host.write(rows);
 				orphans = [];
 				await refresh();

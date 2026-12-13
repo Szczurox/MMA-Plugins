@@ -4,6 +4,7 @@
 //! `--input`, and an MMA map export works as the input.
 //!
 //!   blobs   [--max-km <n>]: what sticks out around the given locations (see find.rs)
+//!   sight   [--max-km <n>]: which locations can see which features (see sight.rs)
 //!
 //! One JSON object per line on stdout; diagnostics go to stderr.
 
@@ -15,10 +16,9 @@ mod dem;
 mod find;
 mod http;
 mod outline;
-// Line of sight, for telling which locations see which blob. Tested, not used yet (PLAN.md).
-#[allow(dead_code)]
 mod polar;
 mod pyramid;
+mod sight;
 
 use std::io::Read;
 
@@ -49,14 +49,19 @@ fn read_input(args: &[String]) -> Result<String, String> {
     }
 }
 
-fn run_blobs(args: &[String]) -> Result<(), String> {
+/// Reads the payload and the tile store the way every command does, and hands them to `work`.
+fn with_store<R>(
+    args: &[String],
+    parse: impl FnOnce(&str, Option<f64>) -> Result<R, String>,
+    work: impl FnOnce(&dem::Store, R),
+) -> Result<(), String> {
     let max_km = arg_value(args, "--max-km")
         .map(|v| v.parse::<f64>().map_err(|_| format!("--max-km wants a number, not {v}")))
         .transpose()?;
-    let request = find::parse(&read_input(args)?, max_km)?;
+    let request = parse(&read_input(args)?, max_km)?;
     let data_dir = arg_value(args, "--data-dir");
     let store = dem::Store::new(cache::Cache::for_plugin(data_dir.as_deref(), "terrain"));
-    find::run(&store, request);
+    work(&store, request);
     store.prune();
     Ok(())
 }
@@ -64,8 +69,9 @@ fn run_blobs(args: &[String]) -> Result<(), String> {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args.first().map(String::as_str) {
-        Some("blobs") => run_blobs(&args),
-        other => Err(format!("unknown command {other:?}; expected blobs")),
+        Some("blobs") => with_store(&args, find::parse, find::run),
+        Some("sight") => with_store(&args, sight::parse, sight::run),
+        other => Err(format!("unknown command {other:?}; expected blobs or sight")),
     };
     if let Err(e) = result {
         eprintln!("{e}");

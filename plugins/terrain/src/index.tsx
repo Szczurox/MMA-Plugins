@@ -7,10 +7,12 @@ import { PolygonLayer } from "@deck.gl/layers";
 import type { MapHost } from "mma-plugin-types";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { createMapOverlay } from "../../../scaffold/ui/map-overlay";
-import { CHECKED, FIELD, landmarks, parseBlobs, shapes } from "./blobs";
+import { CHECKED, FIELD, landmarks, parseBlobs, seamGroups, shapes } from "./blobs";
 import type { Holdings, Landmark, Shape } from "./blobs";
 import { createSession } from "./session";
 import type { Host, Line, Session, State } from "./session";
+import { NO_SIGHTINGS, parseLinks, parseRays, SEES, viewersOf } from "./sight";
+import type { Cover, Sightings } from "./sight";
 import "./terrain.css";
 
 const {
@@ -20,6 +22,7 @@ const {
 	on,
 	has,
 	pluginSetting,
+	selection,
 	selectorForPick,
 	useSelectorPick,
 	Query,
@@ -29,6 +32,12 @@ const {
 } = MMA;
 
 const PLUGIN_ID = "terrain";
+/**
+ * The Vegetation plugin's view blocked by trees toward north, north-east, east and so on round to
+ * north-west: for each, the percent of sight lines blocked and the angle of a blocked one.
+ */
+/** The Vegetation plugin's one field of sight lines by direction (see parseRays). */
+const RAYS_FIELD = "treeRays";
 type Colour = [number, number, number];
 /** By tier. */
 const COLOURS: Colour[] = [
@@ -43,11 +52,14 @@ const settings = {
 	show: pluginSetting(PLUGIN_ID, "showTerrain", true),
 	opacity: pluginSetting(PLUGIN_ID, "opacity", 55),
 	maxKm: pluginSetting(PLUGIN_ID, "maxKm", 40),
+	/** Percent of a feature a location must see to be selected with it. */
+	minShare: pluginSetting(PLUGIN_ID, "minShare", 85),
 };
 
 // --- What the sidebar shows ---------------------------------------------------------------------
 
 const EMPTY: State = {
+	sightings: NO_SIGHTINGS,
 	blobs: [],
 	carriers: 0,
 	bytes: 0,
@@ -69,6 +81,7 @@ function setState(next: State) {
 	state = next;
 	if (redraw) {
 		drawn = shapes(next.blobs);
+		parts = seamGroups(next.blobs);
 		overlay.redraw();
 	}
 	for (const listener of listeners) listener();
@@ -78,6 +91,9 @@ function setState(next: State) {
 
 /** The shapes of the stored blobs; the same list until the blobs change. */
 let drawn: Shape[] = [];
+/** For each feature, the ids of all its parts (a landform across a degree line is two blobs). */
+let parts = new Map<string, string[]>();
+const partsOf = (id: string) => parts.get(id) ?? [id];
 
 const overlay = createMapOverlay({
 	layers() {
@@ -90,11 +106,105 @@ const overlay = createMapOverlay({
 				getFillColor: (s) => [...COLOURS[s.tier], alpha],
 				stroked: false,
 				filled: true,
+				pickable: true,
 				updateTriggers: { getFillColor: alpha },
+			}),
+			// The chosen feature gets a white outline.
+			new PolygonLayer<Shape>({
+				id: `${PLUGIN_ID}-chosen`,
+				data: chosen.id ? drawn.filter((s) => partsOf(chosen.id as string).includes(s.id)) : [],
+				getPolygon: (s) => s.polygon,
+				stroked: true,
+				filled: false,
+				getLineColor: [255, 255, 255, 255],
+				lineWidthMinPixels: 3,
+				pickable: false,
 			}),
 		];
 	},
+	// A click on a feature chooses it, and selects the locations that see it.
+	onClick(info) {
+		const shape = info.object as Shape | undefined;
+		if (!shape?.id) return;
+		// A second click on the chosen feature lets go of it and of the selection.
+		if (chosen.id && partsOf(chosen.id).includes(shape.id)) void unchoose();
+		else void choose(shape.id);
+	},
+	pointerOnObjects: true,
 });
+
+// --- The chosen feature -------------------------------------------------------------------------
+
+/** The feature whose viewers are selected, and how many there are. */
+interface Chosen {
+	id: string | null;
+	height: number;
+	count: number;
+	message: string;
+}
+const NONE: Chosen = { id: null, height: 0, count: 0, message: "" };
+let chosen: Chosen = NONE;
+const chosenListeners = new Set<() => void>();
+const subscribeChosen = (listener: () => void) => {
+	chosenListeners.add(listener);
+	return () => chosenListeners.delete(listener);
+};
+function setChosen(next: Chosen) {
+	chosen = next;
+	overlay.redraw();
+	for (const listener of chosenListeners) listener();
+}
+
+/**
+ * Makes the locations that see the chosen feature at the wanted percent or more MMA's selection,
+ * in place of whatever was selected. An empty answer clears the selection.
+ */
+async function selectViewers() {
+	const id = chosen.id;
+	if (!id) return;
+	const blob = state.blobs.find((b) => b.i === id);
+	const min = settings.minShare.get();
+	const group = partsOf(id);
+	const viewers = viewersOf(state.sightings, group, min);
+	const top = Math.max(blob?.h ?? 0, ...group.map((p) => state.blobs.find((b) => b.i === p)?.h ?? 0));
+	const name = `Sees ${top} m feature (${min}%+)`;
+	try {
+		await Edit.selections({ kind: "set", selections: viewers.ids.length ? [selection({ type: "Locations", locations: viewers.ids, name })] : [] });
+	} catch (e) {
+		console.warn(`[terrain] could not select the locations: ${e}`);
+		setChosen({ ...chosen, message: `Could not select them: ${e}` });
+		return;
+	}
+	if (chosen.id !== id) return;
+	setChosen({
+		...chosen,
+		count: viewers.ids.length,
+		message: state.sightings.ids.length
+			? viewers.ids.length
+				? ""
+				: `No location sees it at ${min}% or more.`
+			: "Nothing is known about who sees what yet: use “Find locations that see them” first.",
+	});
+}
+
+/** Chooses a feature, by a click on the map or in the list. */
+async function choose(id: string) {
+	const blob = state.blobs.find((b) => b.i === id);
+	setChosen({ id, height: blob?.h ?? 0, count: 0, message: "" });
+	await selectViewers();
+}
+
+/** Lets go of the chosen feature and clears the selection it made. */
+async function unchoose() {
+	setChosen(NONE);
+	try {
+		await Edit.selections({ kind: "set", selections: [] });
+	} catch (e) {
+		console.warn(`[terrain] could not clear the selection: ${e}`);
+	}
+}
+
+let reselect: ReturnType<typeof setTimeout> | undefined;
 
 /** Moves the map to a landmark, with some room around small ones. */
 async function goTo(landmark: Landmark) {
@@ -138,6 +248,54 @@ const app = (mapId: string | null): Host => ({
 	write: (rows) => Edit.locations({ kind: "map", id: mapId }, rows),
 	findBlobs: (input, onLine, signal) =>
 		sidecar.request<Line>(PLUGIN_ID, "blobs", input, { onLine, signal, onLog: (line) => console.info(`[terrain] ${line}`) }),
+	async readCovers(selectedOnly) {
+		const selector = selectorForPick({ pick: selectedOnly ? "selection" : "all" });
+		const base = ["id", "lat", "lng"];
+		let columns: unknown[][];
+		try {
+			// What the Vegetation plugin stored, where it has been run.
+			columns = await Query.read(selector, { kind: "columns", fields: [...base, "treeCover", "canopyHeight", "builtUpCover", RAYS_FIELD] });
+		} catch (e) {
+			// An older Vegetation plugin has no tree heights by direction: read what it has.
+			console.info(`[terrain] no sight lines by direction to read: ${e}`);
+			try {
+				columns = await Query.read(selector, { kind: "columns", fields: [...base, "treeCover", "canopyHeight", "builtUpCover"] });
+			} catch (e2) {
+				console.info(`[terrain] no vegetation values to read: ${e2}`);
+				columns = await Query.read(selector, { kind: "columns", fields: base });
+			}
+		}
+		const [ids, lats, lngs] = columns as [number[], number[], number[]];
+		const number = (column: unknown[] | undefined, i: number) => {
+			const v = column?.[i];
+			return typeof v === "number" && Number.isFinite(v) ? v : null;
+		};
+		const covers: Cover[] = ids.map((_, i) => {
+			return {
+				treeCover: number(columns[3], i),
+				canopyHeight: number(columns[4], i),
+				builtUp: number(columns[5], i),
+				// Used only where all eight directions are there.
+				rays: parseRays(columns[6]?.[i]),
+			};
+		});
+		return { places: { ids, lats, lngs }, covers };
+	},
+	async readSightings() {
+		const [ids, lats, lngs, values] = await Query.read(has(SEES), { kind: "columns", fields: ["id", "lat", "lng", SEES] });
+		const found: Sightings = { ids: [], lats: [], lngs: [], links: [] };
+		(ids as number[]).forEach((id, i) => {
+			const links = parseLinks(values[i]);
+			if (!links) return;
+			found.ids.push(id);
+			found.lats.push((lats as number[])[i]);
+			found.lngs.push((lngs as number[])[i]);
+			found.links.push(links);
+		});
+		return found;
+	},
+	findSight: (input, onLine, signal) =>
+		sidecar.request<Line>(PLUGIN_ID, "sight", input, { onLine, signal, onLog: (line) => console.info(`[terrain] ${line}`) }),
 	warn: (message) => console.warn(`[terrain] ${message}`),
 });
 
@@ -201,7 +359,14 @@ function LandmarkList({ blobs }: { blobs: State["blobs"] }) {
 			{!list.length && <p style={{ opacity: 0.7 }}>{all.length ? "None in view." : "No purple landmarks found yet."}</p>}
 			<div className="terrain-landmarks">
 				{list.map((l) => (
-					<Button key={l.id} style={{ display: "flex", gap: 8, width: "100%", textAlign: "left" }} onClick={() => void goTo(l)}>
+					<Button
+						key={l.id}
+						style={{ display: "flex", gap: 8, width: "100%", textAlign: "left" }}
+						onClick={() => {
+							void goTo(l);
+							void choose(l.id);
+						}}
+					>
 						<strong>{`${l.height} m`}</strong>
 						<span>{coordinates(l.lat, l.lng)}</span>
 					</Button>
@@ -215,7 +380,9 @@ function TerrainSidebar({ onClose }: { onClose: () => void }) {
 	const [show, setShow] = settings.show.use();
 	const [opacity, setOpacity] = settings.opacity.use();
 	const [maxKm, setMaxKm] = settings.maxKm.use();
+	const [minShare, setMinShare] = settings.minShare.use();
 	const now = useSyncExternalStore(subscribe, () => state);
+	const picked = useSyncExternalStore(subscribeChosen, () => chosen);
 
 	const picker = useSelectorPick();
 	const hasSelection = picker.selectionCount > 0;
@@ -259,6 +426,51 @@ function TerrainSidebar({ onClose }: { onClose: () => void }) {
 					Searching all locations replaces the stored features. Searching a selection only adds to them.
 				</p>
 			</Section>
+			<Section title="Who sees them">
+				<p>{`${now.sightings.ids.length.toLocaleString()} locations are stored with features they see.`}</p>
+				<p style={{ opacity: 0.7 }}>
+					Works out which of the found features each location can see, over the terrain. With the Vegetation plugin's values on
+					the locations, trees and buildings beside the road count against it.
+				</p>
+				{now.busy ? (
+					<Button onClick={() => session?.cancel()}>Cancel</Button>
+				) : (
+					<Button
+						disabled={!count || !now.blobs.length}
+						onClick={() => void session?.sight(settings.maxKm.get(), selectedOnly)}
+					>
+						{`Find who sees them, around ${count.toLocaleString()} ${selectedOnly ? "selected " : ""}locations`}
+					</Button>
+				)}
+				<Field label="Select locations at least this sure to see a feature">
+					<Slider
+						min={40}
+						max={100}
+						step={5}
+						value={minShare}
+						onChange={(e) => {
+							const value = Number(e.target.value);
+							setMinShare(value);
+							clearTimeout(reselect);
+							// The selector is rebuilt once the slider has stopped.
+							reselect = setTimeout(() => void selectViewers(), 300);
+						}}
+						format={(v) => `${v}%`}
+					/>
+				</Field>
+				{picked.id ? (
+					<>
+						<p>{`Chosen: the ${picked.height} m feature. ${picked.count.toLocaleString()} locations selected.`}</p>
+						{picked.message && <p>{picked.message}</p>}
+						<Button onClick={() => void selectViewers()}>Select them again</Button>
+						<Button onClick={() => setChosen(NONE)}>Stop choosing</Button>
+					</>
+				) : (
+					<p style={{ opacity: 0.7 }}>
+						Click a feature on the map, or in the landmark list, to select the locations that see it.
+					</p>
+				)}
+			</Section>
 			<LandmarkList blobs={now.blobs} />
 			<Section title="Map data">
 				<p>
@@ -288,6 +500,7 @@ function activate() {
 	registerPluginFieldDefs({
 		[FIELD]: { type: "array", label: "Terrain features (internal)", values: null, comparison: null },
 		[CHECKED]: { type: "number", label: "Terrain checked", values: null, comparison: null },
+		[SEES]: { type: "array", label: "Terrain features seen (internal)", values: null, comparison: null },
 	});
 	const current = createSession(app(MMA.Store.get().mapId), setState);
 	session = current;
@@ -310,10 +523,12 @@ function activate() {
 	return () => {
 		for (const off of unsubscribe) off();
 		clearTimeout(timer);
+		clearTimeout(reselect);
 		current.close();
 		session = null;
 		overlay.show(false);
 		setState(EMPTY);
+		setChosen(NONE);
 	};
 }
 

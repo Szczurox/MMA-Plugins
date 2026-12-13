@@ -47,22 +47,35 @@ pub const MIN_REACH: f64 = 8_000.0;
 pub const DEFAULT_MAX_KM: f64 = 40.0;
 pub const MAX_KM: f64 = 80.0;
 
-// --- Line of sight (polar.rs, not used yet) ----------------------------------------------------
+// --- Line of sight (polar.rs, sight.rs) ----------------------------------------------------------
 
 /// Mean Earth radius, metres.
 pub const EARTH_RADIUS: f64 = 6_371_000.0;
 /// Atmospheric refraction coefficient.
 pub const REFRACTION_K: f64 = 0.13;
-/// Rays start this far out, metres. Closer than this an elevation surface model is mostly canopy,
-/// roofs and coarse slope pixels, which walled the camera in on many real locations.
+/// A sight line starts this far out, metres. Closer than this an elevation surface model is
+/// mostly canopy, roofs and coarse slope pixels, which walled the camera in on many real locations.
 pub const NEAR_CLEARANCE: f64 = 300.0;
-/// Rays per location (0.5 degree step).
-pub const AZIMUTHS: usize = 720;
-/// Fixed near-field step and reach, metres.
-pub const NEAR_STEP: f64 = 30.0;
+/// The last stretch before a target is not checked: it is the target's own slope, metres.
+pub const TARGET_STRETCH: f64 = 200.0;
+/// Fixed near-field step and reach, metres. A step is half a pixel of the elevation data.
+pub const NEAR_STEP: f64 = 45.0;
 pub const NEAR_REACH: f64 = 5_000.0;
-/// Beyond the near field each distance is the previous one times (1 + this).
-pub const FAR_GROWTH: f64 = 0.008;
+/// Beyond the near field each step is this share of the distance.
+pub const FAR_GROWTH: f64 = 0.012;
+/// Ground this much above the sight line blocks it, metres: the data is good to a few metres.
+pub const OCCLUDE_MARGIN: f64 = 8.0;
+/// The camera's height above the ground, metres.
+pub const CAMERA_HEIGHT: f64 = 2.5;
+/// The ground at a location is the lowest pixel within this distance, metres.
+pub const GROUND_RADIUS: f64 = 90.0;
+
+// --- Which locations see which feature (sight.rs) --------------------------------------------------
+
+/// Seeing less than this share of a feature's points is not reported, percent.
+pub const MIN_SHARE: u8 = 20;
+/// Answers are sent this many locations to a line.
+pub const LINE_PLACES: usize = 2_000;
 
 // --- Data (dem.rs, pyramid.rs) -----------------------------------------------------------------
 

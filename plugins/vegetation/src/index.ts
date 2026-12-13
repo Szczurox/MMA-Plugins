@@ -4,7 +4,7 @@
 // Data enrichment only: no sidebar. The work happens in procedure.ts.
 
 import { DEFAULTS, type Rules, checkRules } from "./rules";
-import { TYPES } from "./types";
+import { RAYS_FIELD, TYPES } from "./types";
 
 const { registerPlugin, registerProvider } = MMA;
 
@@ -41,8 +41,12 @@ registerPlugin({
 					values: TYPES.map((t) => ({ value: t.key, label: t.label })),
 					comparison: null,
 				},
-				treeCover: { type: "number", label: `Tree cover within ${rules.radiusMetres} m (%)`, values: null, comparison: null },
+				treeCover: { type: "number", label: `Tree cover within ${rules.treeRadiusMetres} m (%)`, values: null, comparison: null },
 				canopyHeight: { type: "number", label: "Average canopy height (m)", values: null, comparison: null },
+				builtUpCover: { type: "number", label: `Built-up land within ${rules.landRadiusMetres} m (%)`, values: null, comparison: null },
+				// How trees take away the view toward each compass direction, for other plugins
+				// (line of sight), not for people: see RAYS_FIELD.
+				[RAYS_FIELD]: { type: "string", label: "Trees in the way of the view, by direction (for plugins)", values: null, comparison: null },
 			},
 			// A moved location loses these values, which belonged to where it was.
 			requires: ["lat", "lng"],
@@ -50,11 +54,11 @@ registerPlugin({
 				entry: "procedure.js",
 				// Reaches every batch as `cfg.config`.
 				config: rules,
-				// Small batches, so that even a small map is worked by many copies at once: MMA
-				// runs up to one per logical processor (no `instances` here), and unpacking
-				// blocks is slow in each. Locations of one batch share downloads.
-				batch: { mode: "chunk", size: 24 },
-				retry: { attempts: 4, on: [429, 500, 502, 503, 504] },
+				// One helper process works a batch on every processor with many downloads at once,
+				// and shares what it downloaded (on disk) with later batches. Large batches let
+				// it order the locations by place, so that they share blocks.
+				instances: 1,
+				batch: { mode: "chunk", size: 2000 },
 			},
 		});
 	},

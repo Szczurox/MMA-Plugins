@@ -50,7 +50,6 @@ impl Raster {
 /// latitudes (south, south + 1] and longitudes [west, west + 1).
 pub struct Tile {
     pub south: i32,
-    #[allow(dead_code)] // read when tiles are put together for line of sight
     pub west: i32,
     pub levels: [Raster; 2],
 }

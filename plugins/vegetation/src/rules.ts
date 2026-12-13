@@ -6,7 +6,11 @@
 import defaults from "../settings.json";
 
 export interface Rules {
-	radiusMetres: number;
+	/** Metres around a location: the canopy height map is counted within the first, the land cover within the second. */
+	treeRadiusMetres: number;
+	landRadiusMetres: number;
+	/** How far sight lines are traced over the tree heights, metres. */
+	lookOutMetres: number;
 	waterShare: number;
 	treeHeightMetres: number;
 	woodedCover: number;
@@ -22,7 +26,9 @@ export interface Rules {
 
 /** Where each rule is in settings.json: a name at the top, or "section.name". */
 const PLACES: Record<keyof Rules, string> = {
-	radiusMetres: "radiusMetres",
+	treeRadiusMetres: "nearby.treesWithinMetres",
+	landRadiusMetres: "nearby.landCoverWithinMetres",
+	lookOutMetres: "obstacles.lookOutMetres",
 	waterShare: "water.fromPercent",
 	treeHeightMetres: "treeCover.countsFromHeightMetres",
 	woodedCover: "woodlandAndForest.woodlandFromTreeCoverPercent",
@@ -54,7 +60,9 @@ function at(file: Group, place: string): unknown {
 function problem(rule: keyof Rules, place: string, value: unknown): string | null {
 	if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return "must be a number, 0 or more";
 	if (place.endsWith("Percent") && value > 100) return "must be at most 100";
-	if (rule === "radiusMetres" && (value === 0 || value > MAX_RADIUS)) return `must be above 0, at most ${MAX_RADIUS}`;
+	if ((rule === "treeRadiusMetres" || rule === "landRadiusMetres" || rule === "lookOutMetres") && (value === 0 || value > MAX_RADIUS)) {
+		return `must be above 0, at most ${MAX_RADIUS}`;
+	}
 	return null;
 }
 

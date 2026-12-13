@@ -34,7 +34,7 @@ export interface Places {
 
 /** One location edit. MMA merges `extra`, so only the keys here change; null removes one. */
 export interface Row {
-	put: { id: number; extra: { terrainBlobs?: TerrainBlob[] | null; terrain?: 1 | null } };
+	put: { id: number; extra: { terrainBlobs?: TerrainBlob[] | null; terrain?: 1 | null; terrainSees?: [Record<string, number>] | null } };
 }
 
 const row = (id: number, blobs: TerrainBlob[] | null): Row => ({
@@ -226,6 +226,8 @@ export interface Shape {
 	/** The outer ring, then its holes. */
 	polygon: [number, number][][];
 	tier: Tier;
+	/** The blob it belongs to. */
+	id: string;
 }
 
 function signedArea(ring: [number, number][]): number {
@@ -238,7 +240,7 @@ function signedArea(ring: [number, number][]): number {
 	return total / 2;
 }
 
-function contains(ring: [number, number][], [x, y]: [number, number]): boolean {
+export function contains(ring: [number, number][], [x, y]: [number, number]): boolean {
 	let inside = false;
 	for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
 		const a = ring[i];
@@ -249,7 +251,7 @@ function contains(ring: [number, number][], [x, y]: [number, number]): boolean {
 }
 
 /** Outer rings with their holes, from a flat list of rings. */
-function polygons(encoded: string[]): [number, number][][][] {
+export function polygons(encoded: string[]): [number, number][][][] {
 	const rings = encoded.map(decodeRing).filter((r) => r.length >= 3);
 	const outers = rings
 		.filter((r) => signedArea(r) > 0)
@@ -271,8 +273,62 @@ export function shapes(blobs: TerrainBlob[]): Shape[] {
 		[3, (b) => b.p],
 	];
 	return layers.flatMap(([tier, rings]) =>
-		blobs.flatMap((b) => polygons(rings(b) ?? []).map((polygon) => ({ polygon, tier }))),
+		blobs.flatMap((b) => polygons(rings(b) ?? []).map((polygon) => ({ polygon, tier, id: b.i }))),
 	);
+}
+
+/** A point this close to a degree line (degrees) is on it: outlines end up to half a cell off it. */
+const SEAM_NEAR = 0.0015;
+/** Two seam edges must share more than this to be one landform, degrees. */
+const SEAM_OVERLAP = 0.0006;
+
+/**
+ * Every part of each landform. The helper analyses each 1 degree tile on its own, so a mountain
+ * across a degree line comes as two blobs that share an edge along it. Blobs whose outlines have
+ * an edge on the same degree line, over the same stretch of it, are one landform. The map from
+ * a blob's id gives all the ids of its landform, itself included.
+ */
+export function seamGroups(blobs: TerrainBlob[]): Map<string, string[]> {
+	/** Seam edges by degree line, as [from, to, blob index] along the line. */
+	const lines = new Map<string, [number, number, number][]>();
+	const along = (key: string, a: number, b: number, blob: number) => {
+		const list = lines.get(key);
+		const edge: [number, number, number] = [Math.min(a, b), Math.max(a, b), blob];
+		if (list) list.push(edge);
+		else lines.set(key, [edge]);
+	};
+	const meridian = (x: number) => ((((Math.round(x) + 180) % 360) + 360) % 360) - 180;
+	blobs.forEach((blob, index) => {
+		for (const text of blob.o) {
+			const ring = decodeRing(text);
+			for (let i = 0; i < ring.length; i++) {
+				const [x1, y1] = ring[i];
+				const [x2, y2] = ring[(i + 1) % ring.length];
+				if (Math.abs(x1 - Math.round(x1)) <= SEAM_NEAR && Math.abs(x2 - Math.round(x2)) <= SEAM_NEAR && Math.round(x1) === Math.round(x2)) {
+					along(`x${meridian(x1)}`, y1, y2, index);
+				}
+				if (Math.abs(y1 - Math.round(y1)) <= SEAM_NEAR && Math.abs(y2 - Math.round(y2)) <= SEAM_NEAR && Math.round(y1) === Math.round(y2)) {
+					along(`y${Math.round(y1)}`, x1, x2, index);
+				}
+			}
+		}
+	});
+	const parent = blobs.map((_, i) => i);
+	const root = (i: number): number => (parent[i] === i ? i : (parent[i] = root(parent[i])));
+	for (const edges of lines.values()) {
+		edges.sort((a, b) => a[0] - b[0]);
+		let active: [number, number, number][] = [];
+		for (const edge of edges) {
+			active = active.filter((o) => o[1] - edge[0] > SEAM_OVERLAP);
+			for (const other of active) {
+				if (other[2] !== edge[2] && Math.min(other[1], edge[1]) - edge[0] > SEAM_OVERLAP) parent[root(edge[2])] = root(other[2]);
+			}
+			active.push(edge);
+		}
+	}
+	const members = new Map<number, string[]>();
+	blobs.forEach((blob, i) => members.set(root(i), [...(members.get(root(i)) ?? []), blob.i]));
+	return new Map(blobs.map((blob, i) => [blob.i, members.get(root(i)) as string[]]));
 }
 
 export interface Landmark {

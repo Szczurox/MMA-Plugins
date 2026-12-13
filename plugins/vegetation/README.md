@@ -4,12 +4,24 @@ What grows beside the road at each location. Needs Map Making App 0.13.2 or newe
 
 Enriching a location adds:
 
-- **Vegetation type**: one of the types below, for the 50 m around the location.
-- **Tree cover within 50 m (%)**: how much of the ground there is under vegetation at least 2 m
+It looks **close to the road**, because that is where what blocks the view stands: trees planted
+along a road count in full even when the land around them is empty.
+
+- **Vegetation type**: one of the types below, from the 20 m of tree heights and 30 m of land cover
+  around the location.
+- **Tree cover within 20 m (%)**: how much of the ground there is under vegetation at least 2 m
   tall, rounded down to a whole percent.
 - **Average canopy height (m)**: the average height of that vegetation, leaving out the ground
   without it. It goes by the area covered, so a large crown counts more than a small one. It is 0
   where there is none, and rounded down to one decimal.
+- **Built-up land within 30 m (%)**: how much of the ground ESA WorldCover calls built-up (roofs,
+  roads, paving), rounded down to a whole percent.
+- **Trees in the way of the view, by direction (for plugins)**: one short piece of text for other
+  plugins, not for reading: for each of the eight compass directions (north first, clockwise),
+  nine percents of how much of the view out to 250 m the trees take away at 0.5, 1, 2, 3, 5, 8, 13,
+  20 and 35 degrees above the horizontal. A line passes under crowns that start above it and
+  loses part of its view in each tree it goes through. The Terrain plugin uses it, with the other
+  values, to judge how much of the view toward a feature is blocked.
 
 Tick the fields when enriching a map. The plugin has no panel of its own. Moving a location removes
 these values; enrich it again to get new ones.
@@ -65,8 +77,10 @@ about 10 m is, and a much finer **tree height map**.
   Grassland although it looks the same all along. There, trust Shrubland more than the others.
 - The tree height map also misses some thin trees.
 - It goes by height, so tall shrubs count as tree cover. Anything under 2 m does not.
-- It measures a circle around the location, including the road and its verges. It does not know
-  which way the road runs or what the camera can see.
+- It measures a small circle around the location, including the road and its verges, so the road
+  itself counts as ground without trees. It does not know which way the road runs or what the camera
+  can see. Land cover squares are about 10 m, so 30 m is only a few of them.
+- It is a few years old and satellite based: a roadside that was cleared or planted since is wrong.
 - Where there is no tree height map, there is no tree cover, and no type for places that would
   need it. In the open sea there is neither.
 - The limits were tuned by eye on a small number of panoramas, mostly in Australia. Check the types
@@ -89,7 +103,11 @@ it cannot be read, for example after a missing comma.
 
 | Setting                               | Default | What it is                                           |
 | ------------------------------------- | ------- | ---------------------------------------------------- |
-| `radiusMetres`                        | 50      | How far around a location is looked at, at most 500  |
+| **`nearby`**                          |         |                                                      |
+| `treesWithinMetres`                   | 20      | How far around a location the tree height map is counted, at most 500 |
+| `landCoverWithinMetres`               | 30      | How far around a location the land cover map is counted, at most 500  |
+| **`obstacles`**                       |         |                                                      |
+| `lookOutMetres`                       | 250     | How far out sight lines are traced over the trees, at most 500 |
 | **`water`**                           |         |                                                      |
 | `fromPercent`                         | 90      | Water from this much water                           |
 | **`treeCover`**                       |         |                                                      |
@@ -108,18 +126,18 @@ it cannot be read, for example after a missing comma.
 | `fromGrassPercent`                    | 40      | Below woodland tree cover and not Shrubland: Grassland from this much grass, otherwise bare ground |
 
 Heights in the height map are whole metres, so a height setting of 0.7 does the same as 1. Changing
-`radiusMetres` also changes what tree cover and height are measured over.
+the distances also changes what tree cover, built-up land and the types are measured over, and the
+labels. Locations enriched before keep the old meaning until they are enriched again.
 
 ## Speed and downloads
 
-Only the parts of the two maps near your locations are downloaded, in small pieces, and nothing is
-kept on disk. Locations close together share many of them. As a guide, 323 locations about 2 km
-apart along two highways took about 21 MB (about 65 KB each). Widely spread locations take more
-each, so a large map of them can reach gigabytes, and enriching it again downloads them again.
-
-It works on many locations at once, using up to one thread per processor core and up to 48
-downloads at a time, so **expect high processor use** during a run. One computer with 12 threads
-did about 60 locations a second, with the processor fully busy. Yours may differ.
+A small helper program reads the two maps. It downloads only the parts near your locations, in small
+pieces, many at once, and **keeps them on disk** (in the plugin's data folder, up to 2 GB, oldest
+first). Locations close together share them, and so does enriching again, which then needs no
+download at all. On a test of 600 locations spread at random over southern Australia, with nothing
+shared, it took about 18 s from an empty cache and about 76 KB a location, and a second run took a
+fraction of a second. Locations along roads share far more and cost far less. Your connection
+decides the rest.
 
 ## Data
 

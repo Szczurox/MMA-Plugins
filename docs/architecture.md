@@ -48,6 +48,8 @@ import { createMapOverlay } from "../../../scaffold/ui/map-overlay";
 const overlay = createMapOverlay({
   layers: (host) => [new PolygonLayer({ id: "mine", data: shapes /* ... */ })],
   redrawOnZoom: false, // true when the layers depend on host.getZoom()
+  onClick: (info) => {}, // optional; info.object is what a `pickable` layer has under the pointer
+  pointerOnObjects: true, // optional; a pointer cursor over pickable objects (getCursor; not yet seen in the app)
 });
 
 overlay.show(true); // and show(false) when the plugin is closed

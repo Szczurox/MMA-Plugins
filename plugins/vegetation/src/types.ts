@@ -31,6 +31,18 @@ export const TYPES: readonly VegetationType[] = [
 	{ key: "water", label: "Water", code: 80 },
 ];
 
+/** The compass directions of the view, clockwise from north, each centred on its bearing. */
+export const DIRECTIONS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"] as const;
+/**
+ * The one field holding how trees take away the view, for other plugins: eight groups separated
+ * by spaces, north first, clockwise, each of `RAY_ANGLES.length` percents separated by commas:
+ * the share of sight lines that trees block at each of those angles above the horizontal, for
+ * example `0,0,0,0,0,0,0,0,0 100,100,100,80,40,0,0,0,0 ...`.
+ */
+export const RAYS_FIELD = "treeRays";
+/** The angles (degrees) the percents are given for; the helper's `ANGLES` and Terrain's `RAY_ANGLES`. */
+export const RAY_ANGLES = [0.5, 1, 2, 3, 5, 8, 13, 20, 35];
+
 const TREES = 10;
 const SHRUBS = 20;
 const GRASS = 30;

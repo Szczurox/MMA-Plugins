@@ -121,7 +121,12 @@ Source: `app/src-tauri/src/procedure/quickjs.rs` and `engine.rs`,
   times out after 30 s. Source: `app/src-tauri/src/net/fetch.rs`.
 - In a procedure, an `mma.fetch` reply's `body` is bytes (a `Uint8Array`), and a request may set
   its own headers, such as `Range`. So binary files can be read in pieces. App: Vegetation
-  enriches this way (the user, 2026-11-30).
+  enriched this way (the user, 2026-11-30), at about 60 a second on sorted points but about 20 on
+  a whole map: each copy gets 24 rows in map order and shares nothing with the others (measured
+  2026-12-13, outside MMA: 3.4 requests and 92 KB a location, limited by round trips). Vegetation
+  0.2.0 hands large batches to a sidecar with a disk cache instead. Not tried in the app yet: a
+  `run` procedure with `instances: 1` and batches of 2000 calling `mma.sidecar` (the template's
+  pattern).
 - The interface can call a procedure's `query` export with
   `commands.procedureQuery(decl, input, runId)` (`scaffold/types/mma.d.ts`, `engine.rs`). Not
   tried in the app.
@@ -215,6 +220,34 @@ tried in the app.
 - Plugins here use [`createMapOverlay`](architecture.md#drawing-on-the-map), which does this.
 - `host.getZoom()` uses Google's scale on both engines: the world is 256 px wide at zoom 0.
 
+## Selections and clicks on the map
+
+Source (read 2026-12-13 at `v0.13.2`): `app/src-tauri/src/selections/tree.rs` (`SelectionOp::apply`),
+`app/src/store/selections.ts`, `app/src/lib/map/googleHost.ts` and `maplibreHost.ts`, and the typings.
+**Not tried in the app.** Terrain 0.3.0 relies on all of it.
+
+- **A plugin can set MMA's own selection.** `MMA.Edit.selections({ kind: "set", selections: [...] })`
+  replaces the whole list of selections with the ones given; `[]` clears it. Build one with
+  `MMA.selection({ type: "Locations", locations: ids, name })`. `{ kind: "add", ... }` adds to the
+  list instead (an equal selection replaces itself), `remove` takes keys, `toggle` flips one. It is
+  an edit on the selections timeline, so it can be undone there. `MMA.addSelection(...selectors)` is
+  shorthand for `add`.
+- The label of a `Locations` selection is its `name`, or "Selection" without one. Its key comes from
+  a hash of the ids, so the same ids give the same selection.
+- **`{ type: "Selected" }`** is whatever the list of selections picks out now. This is why
+  `useSelectorPick` turns to the selection once one exists.
+- **A click on the map reaches a plugin.** `createDeckOverlay().setProps({ onClick })` is passed to
+  deck.gl on the Google and the MapLibre engine; both pick within 2 px. With `pickable: true` on a
+  layer, `info.object` is the datum under the pointer (else it is empty). Terrain uses it. Not
+  known: whether MMA's own map click (adding or selecting a location) also happens on that click.
+  `createMapOverlay` takes an `onClick`.
+- `MMA.Query.read(selector, { kind: "columns", fields })` gives `null` where a location lacks a
+  field, from the typings. Not known: what it does with a field no plugin has registered, which is
+  why Terrain asks again for the ids and positions only if the first read throws. It also says an
+  "interned" field's column holds lists of value ids, not values; that is why Terrain stores its
+  links as an array holding one object (like its features), never an array of plain strings, and
+  reads only numbers from Vegetation's fields.
+
 ## Interface
 
 - **Menu buttons.** A plugin gets one in the editor only if it registers a `sidebar` or a `modal`;
@@ -243,4 +276,6 @@ Check these in MMA when you get the chance, then update their section:
 - the sidebar fix;
 - plugin layers staying after a switch between the vector map and another map type;
 - a plugin reading its own `settings.json` (Vegetation shows a warning when it cannot);
+- Terrain selecting locations with `Edit.selections` and reading a click on the map, and reading
+  Vegetation's fields (see "Selections and clicks on the map");
 - Terrain's open checks, listed in [its plan](../plugins/terrain/PLAN.md), section 7.
