@@ -3,7 +3,7 @@
 Newest first. Each released version needs a `## <version>` entry; its text becomes the
 GitHub release notes.
 
-## 0.2.0
+## 0.2.0dev1
 
 - New: the share of built-up land around each location. Run the enrichment again to fill it in on locations that already have the other values.
 - New (experimental): one compact field, for other plugins, of how trees block the view toward each of the eight compass directions.
